@@ -1,0 +1,17 @@
+{
+  "sources": [
+    {"id": "spring", "label": "春季书架", "status": "checked"},
+    {"id": "summer", "label": "夏季书架", "status": "missing"}
+  ],
+  "items": [
+    {"id": "note", "label": "《月光果园》原话", "source": "spring"},
+    {"id": "digest", "label": "春季摘要", "from": ["note"]},
+    {"id": "list", "label": "已读清单", "from": ["note", "digest"]},
+    {"id": "plan", "label": "《风的种子》借阅记录", "source": "spring"},
+    {"id": "result", "label": "《风的种子》是否读完", "source": "summer"}
+  ],
+  "followups": [
+    {"question": "复核已读清单", "needs": ["list"]},
+    {"question": "核对《风的种子》的进度", "needs": ["plan", "result"]}
+  ]
+}

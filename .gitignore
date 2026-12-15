@@ -1,0 +1,16 @@
+*
+!*/
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/AGENTS.md
+!/docs/guide.md
+!/agents/roles.md
+!/adapters/START.md
+!/templates/PROJECT.md
+!/templates/STATE.md
+!/examples/books.json
+!/examples/笔记.md
+!/tools/workstation.py
+!/tests/test_workstation.py
+!/docs/workflow.md
