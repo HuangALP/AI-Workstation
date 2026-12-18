@@ -95,3 +95,8 @@
 !/examples/devices/colleague.json
 !/tests/test_devices.py
 !/docs/devices.md
+
+# Optional offline exercise only. No keys or device state.
+!/tools/offline_demo.py
+!/tests/test_offline_demo.py
+!/docs/offline-demo.md

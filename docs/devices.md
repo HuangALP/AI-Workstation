@@ -69,8 +69,8 @@ python -I -B -X utf8 tools/devices.py --profile FILE --report REPORT.json --targ
 - 关注 decision 及 reasons。outside 是依赖不在选择中，pending 是依赖尚未满足，permissions 是能力缺失或变化。status 单独记录版本证据。即使版本可升级，也可能暂停或需要专项评估。
 - 缺失先确认安装位置。有定制或冲突时保留本地文件。经核实确实需要更新时，另按[已有升级流程](../UPGRADE.md)预览、备份、确认和验证。该入口只涵盖规则及两项技能。应用程序或服务需另行评估，本工具没有应用开关。
 
-## 第三阶段选型，仅供后续评估
+## 第三阶段选型与离线原型
 
 沿用 Python 标准库、Git 和现有版本工具。将来若要跨设备分发，优先试验 [TUF 规范](https://theupdateframework.github.io/specification/latest/) 与 [python-tuf](https://theupdateframework.readthedocs.io/en/latest/api/tuf.ngclient.updater.html) 的签名验证。代价是信任根管理、密钥轮换、续签、时钟和可信状态存储。参考 [chezmoi 的多机模板](https://www.chezmoi.io/user-guide/manage-machine-to-machine-differences/) 分开通用内容和设备差异，暂不让整文件同步工具接管用户的全局配置。测试继续用 unittest 和临时目录，复杂故障注入时再评估 [pytest](https://docs.pytest.org/en/stable/how-to/monkeypatch.html)。本次未引入这些依赖。
 
-建议先在两台虚构设备上只试一个规则区块。一台允许变更，另一台保留定制。用测试密钥把提交、组件、递增序号和文件摘要绑定到发布清单。签名验证与本机批准分开，审批绑定原文及拟写指纹。签名无效、过期、重放、同号异物、未授权或预览后原文变化均停止。先校验备份并保存恢复计划，再试同卷替换。分别在替换前、替换后验收前中断，验证重启只还原确属本次改动且获准恢复的内容。保留后续编辑，备份异常则停止，防重放记录不倒退。连续恢复两次不得重复覆盖。这些是后续验收条件，本版没有实装更新器。
+[独立离线演练](offline-demo.md)在两台虚构设备上只试一个规则区块。一台允许变更，另一台保留定制。用测试密钥把提交、组件、递增序号和文件摘要绑定到发布清单。签名验证与本机批准分开，审批绑定原文及拟写指纹。签名无效、过期、重放、同号异物、未授权或预览后原文变化均停止。先校验备份并保存恢复计划，再试同卷替换。分别在替换前、替换后验收前中断，验证重启只还原确属本次改动且获准恢复的内容。保留后续编辑，备份异常则停止，防重放记录不倒退。连续恢复两次不得重复覆盖。独立演练使用可选的 cryptography，真实部署与完整 TUF 仍待评估。订阅工具本身始终只做预览。
