@@ -36,5 +36,17 @@ class StageTest(unittest.TestCase):
         self.assertFalse((self.home/'.dsh').exists())
         self.assertEqual(target.read_bytes(),b'custom')
 
+    def test_skills_only(self):
+        self.assertEqual(stage(self.home,self.local,['skills'],True),0)
+        for name in ('harness-dispatch','project-management'):
+            paths=[self.home/base/name/'SKILL.md' for base in
+                   ('.codex/skills','.gemini/config/skills','.dsh/skills')]
+            self.assertEqual(len({p.read_bytes() for p in paths}),1)
+        self.assertFalse(self.local.exists())
+        target=self.home/'.dsh/skills/harness-dispatch/SKILL.md'
+        target.write_bytes(b'user edits')
+        self.assertEqual(stage(self.home,self.local,['skills'],True),2)
+        self.assertEqual(target.read_bytes(),b'user edits')
+
 if __name__=='__main__':
     unittest.main()

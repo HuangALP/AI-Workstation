@@ -15,6 +15,14 @@
 !/tests/test_workstation.py
 !/docs/workflow.md
 # Optional Windows adapters. Keep generated state and snapshots excluded.
+!/adapters/windows/BOARD.md
+!/adapters/windows/atlas/board.py
+!/adapters/windows/atlas/board.js
+!/adapters/windows/atlas/board.css
+!/adapters/windows/atlas/test_board.py
+!/adapters/windows/atlas/board_test.cjs
+!/adapters/windows/skills/harness-dispatch/SKILL.md
+!/adapters/windows/skills/project-management/SKILL.md
 !/adapters/windows/atlas/atlas.py
 !/adapters/windows/atlas/deepseek.cjs
 !/adapters/windows/atlas/Disable Mobile.cmd

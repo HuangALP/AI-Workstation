@@ -7,7 +7,10 @@ def encode(obj):
     return json.dumps(obj,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c').replace('>',r'\u003e').replace('&',r'\u0026')
 
 def render(obj):
-    return (HERE/'index.html').read_text(encoding='utf8').replace('__LANGUAGE__',(HERE/'language.js').read_text(encoding='utf8')+'\n'+(HERE/'localize.js').read_text(encoding='utf8')).replace('__INSIGHTS__',(HERE/'insights.js').read_text(encoding='utf8')).replace('__ATLAS_DATA__',encode(obj))
+    source=(HERE/'index.html').read_text(encoding='utf8')
+    for tag,name in [('__BOARD_STYLE__','board.css'),('__BOARD__','board.js'),('__INSIGHTS__','insights.js')]:
+        source=source.replace(tag,(HERE/name).read_text(encoding='utf8'))
+    return source.replace('__LANGUAGE__',(HERE/'language.js').read_text(encoding='utf8')+'\n'+(HERE/'localize.js').read_text(encoding='utf8')).replace('__ATLAS_DATA__',encode(obj))
 
 TOPICS=[
     ('Collaboration dashboard',r'visualiz.{0,32}(communication|collaboration)|dashboard'),

@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parent
-PARTS = ('peer', 'tools', 'desktop', 'atlas', 'mobile')
+PARTS = ('peer', 'tools', 'desktop', 'atlas', 'mobile', 'skills')
 
 def files(home, local, parts):
     entries = {}
@@ -12,6 +12,10 @@ def files(home, local, parts):
         entries[dest / Path(name).name] = (SRC / name).read_bytes()
     kit = local / 'AgentToolkit'
     atlas = local / 'AgentAtlas' / 'app'
+    if 'skills' in parts:
+        for root in (home/'.codex/skills',home/'.gemini/config/skills',home/'.dsh/skills'):
+            for name in ('harness-dispatch','project-management'):
+                add('skills/'+name+'/SKILL.md',root/name)
     if 'peer' in parts:
         for name in ('peer-server.cjs','Ask-Peer.ps1','harness-login.yml'):
             add('peer/'+name, home/'.dsh/peer-cli')
@@ -28,6 +32,7 @@ def files(home, local, parts):
             add('tools/ok-use/'+name,kit/'ok-use')
     if 'atlas' in parts:
         for name in ('atlas.py','history.py','start.py','monitor.py','mobile_access.py',
+                     'board.py','board.js','board.css','test_board.py','board_test.cjs',
                      'deepseek.cjs','index.html','language.js','localize.js','insights.js',
                      'Start Atlas.cmd','Stop Atlas.cmd','Mobile Atlas.cmd','Enable Mobile.cmd','Disable Mobile.cmd'):
             add('atlas/'+name,atlas)

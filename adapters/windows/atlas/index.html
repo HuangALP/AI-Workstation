@@ -42,6 +42,7 @@ html[data-language=both] .panel .text .language-pair{margin-bottom:6px}
 html[data-language=both] .toolbar .crumb{max-width:200px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 @media(max-width:1120px){html[data-language=both] .grid{grid-template-columns:1fr}.search input{width:125px}.crumb{max-width:135px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}}
 @media(max-width:760px){.toolbar{padding:10px 12px;height:auto;min-height:62px;gap:6px}.toolbar .crumb{display:none}.toolbar>.row:last-child{flex:1;min-width:0;gap:6px;justify-content:flex-end}.search{flex:1;max-width:200px;min-width:0;padding-inline:6px}.search input{width:100%;font-size:12px}#language{font-size:12px;max-width:120px}.toolbar .mode{display:none}html[data-language=both] .map>svg{height:auto}.metric{padding:11px}.intro .row{max-width:100%}.head .filters{max-width:100%}.card .head select{max-width:100%}html[data-language=both] .feeditem .spread .row{flex-wrap:wrap}}
+__BOARD_STYLE__
 </style></head>
 <body><aside id="side"></aside><main><div class="toolbar spread"><div class="row"><button id="menu" aria-label="Menu" onclick="side.classList.toggle('open')">☰</button><div class="crumb" id="crumb"></div></div><div class="row"><label class="search row"><span id="glass"></span><input id="query" type="search" placeholder="Find sessions" aria-label="Search sessions"></label><select id="language" aria-label="Language / 语言" title="Language / 语言"><option value="en">English</option><option value="zh">简体中文</option><option value="both">双语 · EN</option></select><span id="mode" class="mode row"></span><button id="refresh" class="btn" title="Refresh history" aria-label="Refresh history"></button></div></div><div class="body" id="body"></div></main>
 <dialog id="drawer"><div class="head spread"><strong id="drawerTitle"></strong><button id="closeDrawer" class="btn" onclick="drawer.close()">Close ✕</button></div><div class="detail" id="details"></div></dialog>
@@ -49,7 +50,7 @@ html[data-language=both] .toolbar .crumb{max-width:200px;overflow:hidden;white-s
 <script>
 'use strict';
 const $=i=>document.getElementById(i),side=$('side'),drawer=$('drawer'),query=$('query'),body=$('body');
-let data=JSON.parse($('payload').textContent),live=location.protocol==='http:',page='Overview',project='',agent='',from='',to='',status='',days=0,showAll=false,notice='',paused=false;
+let data=JSON.parse($('payload').textContent),live=location.protocol==='http:',page=location.hash==='#board'?'Board':'Overview',project='',agent='',from='',to='',status='',days=0,showAll=false,notice='',paused=false;
 __LANGUAGE__
 const agents=['Codex','Antigravity','DeepSeek'],colors=['#147c66','#7854cd','#2865ce'],tints=['#def5ec','#eee8ff','#e2eeff'],col=a=>colors[agents.indexOf(a)],tint=a=>tints[agents.indexOf(a)];
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),enc=x=>esc(encodeURIComponent(x).replaceAll("'","%27")),attr=x=>"'"+enc(x)+"'";
@@ -64,14 +65,15 @@ const opts=(arr,value,label)=>'<option value="">'+label+'</option>'+arr.map(k=>'
 const ses=id=>data.sessions.find(s=>s.id===id),count=(s,k)=>s.events.filter(e=>e[1]===k).length;
 let ss=[],ll=[],projects=[],tasks={},storage=true;
 try{tasks=JSON.parse(localStorage.getItem('atlas-v1')||'{}')}catch{storage=false}
-function go(p){page=p;from=to=status=agent='';showAll=false;query.value='';side.classList.remove('open');render();scrollTo(0,0)}
+function go(p){if(p==='Board')project='';if(live&&(p==='Board'||page==='Board'))history.replaceState(null,'',location.pathname+(p==='Board'?'#board':''));page=p;from=to=status=agent='';showAll=false;query.value='';side.classList.remove('open');render();scrollTo(0,0)}
 function scope(p){project=decodeURIComponent(p);go('Overview')}
 function route(a,b){go('Handoffs');from=a;to=b;render()}
 function who(a){go('Sessions');agent=a;render()}
 __INSIGHTS__
+__BOARD__
 function sideRender(){
  let html='<div class="brand row"><svg width="30" height="30" viewBox="0 0 32 32"><path fill="none" stroke="currentColor" stroke-width="2.2" d="M16 3 29 26 16 20 3 26z M16 3v17"/><circle cx="16" cy="20" r="3" fill="currentColor"/></svg>Atlas<button class="mobile" onclick="side.classList.remove(\'open\')">×</button></div><div class="cap" style="margin-top:0">Workspace</div>';
- for(let k of ['Overview','Timeline','Sessions','Handoffs','Workload','Projects','Alerts'])html+='<button class="nav '+(page===k?'sel':'')+'" onclick="go(\''+k+'\')">'+icon(k)+k+(k==='Alerts'?'<span class="num" style="margin-left:auto">'+unseen(findings()).length+'</span>':'')+'</button>'
+ for(let k of ['Overview','Board','Timeline','Sessions','Handoffs','Workload','Projects','Alerts'])html+='<button class="nav '+(page===k?'sel':'')+'" onclick="go(\''+k+'\')">'+icon(k)+k+(k==='Alerts'?'<span class="num" style="margin-left:auto">'+unseen(findings()).length+'</span>':'')+'</button>'
  html+='<hr><div class="cap">Project folders</div>';
  for(let p of ['',...projects])html+='<button class="nav '+(project===p?'sel':'')+'" onclick="scope('+attr(p)+')">'+icon(p?'folder':'all',16)+'<span class="ell grow" '+(p&&!["Peer requests","Unassigned"].includes(p)?'translate="no"':'')+'>'+esc(p||'All folders')+'</span><span class="num">'+data.sessions.filter(s=>!p||s.project===p).length+'</span></button>';
  side.innerHTML=html+'<div class="under"><button class="nav '+(page==='Sources'?'sel':'')+'" onclick="go(\'Sources\')">'+icon('Sources')+'Data sources</button><small>Local history · '+agents.length+' agents</small></div>';
@@ -166,11 +168,12 @@ function render(){
  $('crumb').innerHTML='Atlas &nbsp; / &nbsp; <span class="mut">'+esc(project||'All folders')+'</span>'
  $('mode').innerHTML='<i class="dot '+(!live||notice?'static':'')+'"></i>'+(notice?'Offline':live?'Live':'Snapshot')
  $('refresh').innerHTML=icon('refresh',15)
- let titles={Workload:'Agent workload',Alerts:'Failure alerts',Timeline:'Request timeline',Overview:'Agent activity',Sessions:'Session explorer',Handoffs:'Handoff history',Projects:'Project progress',Sources:'Data sources'}
- let desc={Workload:'Compare logged activity across agents. Event counts do not measure effort or productivity.',Alerts:'Review errors and denied handoffs. Historical failures may have been retried.',Timeline:'Follow each request through tool activity, peer calls and logged replies.',Overview:'Local sessions and recorded exchanges across your agents.',Sessions:'Select a session to inspect its requests, tools and replies.',Handoffs:'Inspect each call and the evidence behind it.',Projects:'Automatic activity summaries and your own milestones. Completion reflects checked milestones only.',Sources:'Coverage, evidence and limitations.'}
- let top='<div class="intro spread wrap"><div><h1>'+titles[page]+'</h1><p class="sub">'+desc[page]+'</p></div><div class="row"><span class="health">'+fmt(data.checked||data.stamp)+'</span>'+(page==='Sources'?'':'<select aria-label="Time range" onchange="days=+this.value;render()">'+[[0,'All time'],[1,'Last 24 hours'],[7,'Last 7 days'],[30,'Last 30 days']].map(([n,x])=>'<option value="'+n+'" '+(days===n?'selected':'')+'>'+x+'</option>').join('')+'</select>')+'</div></div>'
+ let titles={Board:'Task board',Workload:'Agent workload',Alerts:'Failure alerts',Timeline:'Request timeline',Overview:'Agent activity',Sessions:'Session explorer',Handoffs:'Handoff history',Projects:'Project progress',Sources:'Data sources'}
+ let desc={Board:'Assignments, acceptance evidence and next steps.',Workload:'Compare logged activity across agents. Event counts do not measure effort or productivity.',Alerts:'Review errors and denied handoffs. Historical failures may have been retried.',Timeline:'Follow each request through tool activity, peer calls and logged replies.',Overview:'Local sessions and recorded exchanges across your agents.',Sessions:'Select a session to inspect its requests, tools and replies.',Handoffs:'Inspect each call and the evidence behind it.',Projects:'Automatic activity summaries and your own milestones. Completion reflects checked milestones only.',Sources:'Coverage, evidence and limitations.'}
+ let top='<div class="intro spread wrap"><div><h1>'+titles[page]+'</h1><p class="sub">'+desc[page]+'</p></div><div class="row"><span class="health">'+fmt(data.checked||data.stamp)+'</span>'+(['Sources','Board'].includes(page)?'':'<select aria-label="Time range" onchange="days=+this.value;render()">'+[[0,'All time'],[1,'Last 24 hours'],[7,'Last 7 days'],[30,'Last 30 days']].map(([n,x])=>'<option value="'+n+'" '+(days===n?'selected':'')+'>'+x+'</option>').join('')+'</select>')+'</div></div>'
  let content=''
- if(page==='Overview')content=overview()
+ if(page==='Board')content=boardView()
+ if(page==='Overview')content=boardShortcut()+overview()
  if(page==='Sessions'){
  let filtered=ss.filter(s=>(!agent||s.agent===agent)&&(!status||s.status===status))
  content='<div class="card"><div class="head spread wrap"><h2>'+filtered.length+' sessions</h2><div class="row filters wrap"><select aria-label="Agent" onchange="agent=this.value;render()">'+opts(agents,agent,'All agents')+'</select><select aria-label="State" onchange="status=this.value;render()">'+opts([...new Set(data.sessions.map(s=>s.status))],status,'Any state')+'</select></div></div>'+table(filtered)+'</div>'}
@@ -180,7 +183,7 @@ function render(){
  if(page==='Timeline')content=trace()
  if(page==='Workload')content=loadPanel()
  if(page==='Alerts')content=alertView()
- if(page==='Projects')content=projectCards()
+ if(page==='Projects')content=boardShortcut()+projectCards()
  if(page==='Sources')content=sources()
  const notes=[...data.warnings,notice].filter(Boolean)
  body.innerHTML=top+(notes.length?'<div class="notice">'+esc(notes.join(' · '))+'</div>':'')+content+'<div class="foot spread wrap"><span>'+esc(project||'All folders')+' · '+(live?'Local scan every 10s':'Open Start Atlas.cmd for live history')+'</span><button class="action" onclick="go(\'Sources\')">How records are counted ↗</button></div>'
@@ -210,7 +213,7 @@ function openSession(id,all=false){
  html+='<div class="timeline">'+(events.map(([t,k,v])=>'<div class="evt '+k+'"><div class="spread"><strong class="sm">'+esc(({request:'Request',answer:'Reply',tool:'Tool',error:'Error',file:'Artifact',handoff:'Handoff'})[k]||k)+'</strong><time>'+fmt(t,true)+'</time></div><p class="text mut" '+(live&&['request','answer'].includes(k)?'translate="no"':'')+'>'+esc(v)+'</p></div>').join('')||empty('No visible timeline entries. Try showing tool events.'))+'</div>'
  show(s.agent+' session',html)
 }
-query.oninput=()=>{if(page!=='Sessions'){page='Sessions';status=agent=''}render();scrollTo(0,0)}
+query.oninput=()=>{if(page==='Board'&&live)history.replaceState(null,'',location.pathname);if(page!=='Sessions'){page='Sessions';status=agent=''}render();scrollTo(0,0)}
 $('glass').innerHTML=icon('search',16)
 drawer.onclick=e=>{if(e.target===drawer&&e.clientX<drawer.getBoundingClientRect().left)drawer.close()}
 document.onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('g[role="button"]'))e.target.dispatchEvent(new MouseEvent('click'));if(e.key==='Escape')side.classList.remove('open')}
@@ -219,8 +222,10 @@ async function update(){
  if(!live){show('Snapshot','<h2>Open live history</h2><p class="text" style="margin-top:12px">Double-click <b>Start Atlas.cmd</b> in the AgentAtlas folder for updates and message excerpts. This snapshot is a point-in-time view.</p>');return}
  if(busy||drawer.open||document.activeElement?.name==='goal')return
  busy=true
- try{let res=await fetch('history',{cache:'no-store'});if(!res.ok)throw Error();let next=await res.json();if(!drawer.open&&document.activeElement?.name!=='goal'){let old=data.stamp;data=next;checkIncoming(old);let retry=notice;notice='';if(old!==next.stamp||retry)render();else if(document.querySelector('.health'))document.querySelector('.health').textContent=fmt(next.checked||next.stamp)}}catch{notice='Refresh failed. Showing the last available data. Reopen Start Atlas.cmd if needed.';render()}finally{busy=false}
+ try{let res=await fetch('history',{cache:'no-store'});if(!res.ok)throw Error();let next=await res.json();if(!drawer.open&&document.activeElement?.name!=='goal'){let old=data.stamp,changed=data.board?.revision!==next.board?.revision;data=next;checkIncoming(old);let retry=notice;notice='';if(old!==next.stamp||changed||retry)render();else if(document.querySelector('.health'))document.querySelector('.health').textContent=fmt(next.checked||next.stamp);if($('boardScan')&&next.board)$('boardScan').textContent=fmt(next.board.scanned,true)}}catch{notice='Refresh failed. Showing the last available data. Reopen Start Atlas.cmd if needed.';render()}finally{busy=false}
 }
+window.addEventListener('hashchange',()=>go(location.hash==='#board'?'Board':'Overview'))
+document.addEventListener('visibilitychange',()=>{if(live&&!document.hidden)update()})
 $('refresh').onclick=update;render()
 if(live)setInterval(()=>{if((!document.hidden||alertsEnabled)&&document.activeElement.tagName!=='SELECT')update()},10000)
 

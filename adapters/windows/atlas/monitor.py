@@ -3,6 +3,7 @@ import json,os,time,sys,threading,subprocess,urllib.request,secrets,webbrowser
 from pathlib import Path
 from datetime import datetime
 from history import C,G,D,H,HERE,collect
+from board import read_board
 
 STATE=Path(os.environ.get('LOCALAPPDATA',str(H)))/'AgentAtlas'
 INFO=STATE/'monitor.json'
@@ -69,9 +70,19 @@ class Monitor:
         self.previous=None
         self.last=0
         self.failed=False
+        self.board=None
         self.finished=threading.Event()
         self.tick()
     def tick(self):
+        try:
+            board=read_board()
+            if not self.board or any(board[k]!=self.board[k] for k in ('projects','errors')):
+                board['revision']=time.time_ns()//1000000
+            else:
+                board['revision']=self.board['revision']
+            self.board=board
+        except Exception:
+            self.board=dict(projects=[],errors=['projects'],scanned=0,revision=int(time.time()*1000))
         try:
             sig=fingerprint()
             if self.value is None or sig!=self.previous or self.failed or time.monotonic()-self.last>120:
@@ -85,6 +96,7 @@ class Monitor:
             if self.value is None:raise
     def get(self):
         result=dict(self.value)
+        result['board']=self.board
         result['checked']=int(time.time()*1000)
         if self.failed:result['warnings']=[*result['warnings'],'Last scan failed. Showing the previous history.']
         return result

@@ -15,13 +15,13 @@ $kit = "$env:LOCALAPPDATA\AgentToolkit"
 $app = "$env:LOCALAPPDATA\AgentAtlas\app"
 $ts = "$env:LOCALAPPDATA\AgentAtlas\Tailscale"
 & $py -I -B -X utf8 test_stage.py
-& $py -I -B -X utf8 stage.py peer tools desktop atlas mobile
+& $py -I -B -X utf8 stage.py peer tools desktop atlas mobile skills
 ```
 
 如果实际路径不同，先在本地副本调整启动器、技能和脚本里的路径。将要改的配置按原目录结构备份到本机仓库外的私有目录。出现 CONFLICT 或 LINK 时本次不会写入。分别预览各组，手动审查差异。确认目标后执行下行，已有相同文件会跳过。
 
 ```powershell
-& $py -I -B -X utf8 stage.py peer tools desktop atlas mobile --apply
+& $py -I -B -X utf8 stage.py peer tools desktop atlas mobile skills --apply
 ```
 
 ## 2　三个发起端
@@ -99,6 +99,8 @@ $ok = "$kit\ok-use\venv\Scripts\python.exe"
 3. okuse 的 integration_status 应显示版本、工具数量和就绪状态。锁屏或管理员会话中 desktop_ready 应为 false。不要在锁屏测试中调用鼠标、键盘或截图。
 
 ## 5　本机看板
+
+参照[任务看板和两项协作技能](BOARD.md)确认三个客户端都能找到技能，用虚构任务在本机验收，再登记获准同步的项目。看板入口为实时首页地址加 `#board`。
 
 ```powershell
 & $py -I -B -X utf8 "$app\start.py" --start
