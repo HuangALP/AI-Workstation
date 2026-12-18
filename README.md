@@ -4,7 +4,15 @@
 
 这个小工具包用两份 Markdown 文件记录目标和进度，用一份可选的 JSON 清单追踪依据。你可以只用模板，也可以在本机检查同源转述、资料缺口和更正影响。无需模型账号或在线服务。
 
-**想在另一台电脑上沿用分工规则？** 把[这段中文提示](docs/rules.md)发给那台电脑的 Codex。先看差异，确认后才写入。只需一份通用规则，无需安装 Windows 工作站。
+## 升级通用规则和两项技能
+
+把这一句话发给目标电脑上的 Codex，每次都能从同一个入口读取[最新升级提示](UPGRADE.md)。
+
+```text
+请按 https://github.com/HuangALP/AI-Workstation/blob/main/UPGRADE.md 只升级本机通用分工规则和 harness-dispatch、project-management 两个技能，允许按本机分工交接，先预览差异，经我确认后再应用并验证。
+```
+
+只更新规则、不动技能时用[仅规则指南](docs/rules.md)。需要安装三助手、共享工具和看板时，另用 [Windows 完整部署提示](adapters/windows/PROMPT.md)。
 
 ## 先用两本书试一下
 
