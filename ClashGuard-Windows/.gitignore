@@ -1,0 +1,10 @@
+*.log*
+*.bak
+*.xml
+*.yaml
+*.yml
+*.dll
+*.exe
+binding.json
+ClashGuard.last
+ClashGuard.slow
