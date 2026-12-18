@@ -4,6 +4,8 @@
 
 这个小工具包用两份 Markdown 文件记录目标和进度，用一份可选的 JSON 清单追踪依据。你可以只用模板，也可以在本机检查同源转述、资料缺口和更正影响。无需模型账号或在线服务。
 
+**想在另一台电脑上沿用分工规则？** 把[这段中文提示](docs/rules.md)发给那台电脑的 Codex。先看差异，确认后才写入。只需一份通用规则，无需安装 Windows 工作站。
+
 ## 先用两本书试一下
 
 没有 Python 也可以按[读书笔记示例](docs/guide.md)操作。把虚构笔记交给新助手，看它能否区分「读完了」和「周末准备读」，并指出支持结论的原句。
@@ -27,6 +29,8 @@ python -X utf8 tools/workstation.py init ../reading-demo
 | 让助手问对问题，明确停止条件 | [项目说明](templates/PROJECT.md) |
 | 不用重读整段聊天 | [进度与依据](templates/STATE.md) |
 | 决定在哪个对话里做、哪些结果交回主控 | [按需分工与交接示例](agents/roles.md) |
+| 交给另一位助手，或记录本机实际能做什么 | [交接单](templates/HANDOFF.md) · [能力与经验](templates/CAPABILITIES.md) |
+| 更新或撤回通用规则，检查新对话如何分工 | [安装与回退](docs/rules.md) · [分工演练](docs/routing-checks.md) |
 | 记录一条更正会影响哪些结果 | [工作方法和清单格式](docs/workflow.md) |
 | 换电脑或换运行框架 | [迁移演练](adapters/START.md) |
 | 在 Windows 上配置三助手协作、共享工具和手机看板 | [可选适配器](adapters/windows/README.md) · [给 Codex 的部署提示词](adapters/windows/PROMPT.md) |

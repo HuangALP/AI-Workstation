@@ -14,6 +14,14 @@
 !/tools/workstation.py
 !/tests/test_workstation.py
 !/docs/workflow.md
+# Portable rules. Keep local copies, previews and backups out of Git.
+!/agents/common.md
+!/docs/rules.md
+!/docs/routing-checks.md
+!/templates/HANDOFF.md
+!/templates/CAPABILITIES.md
+!/tools/rules.py
+!/tests/test_rules.py
 # Optional Windows adapters. Keep generated state and snapshots excluded.
 !/adapters/windows/atlas/autotrack.py
 !/adapters/windows/atlas/test_tracking.py
