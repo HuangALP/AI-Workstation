@@ -26,7 +26,7 @@ python -X utf8 tools/workstation.py init ../reading-demo
 | --- | --- |
 | 让助手问对问题，明确停止条件 | [项目说明](templates/PROJECT.md) |
 | 不用重读整段聊天 | [进度与依据](templates/STATE.md) |
-| 把工作拆给几位助手 | [按需分工](agents/roles.md) |
+| 决定在哪个对话里做、哪些结果交回主控 | [按需分工与交接示例](agents/roles.md) |
 | 记录一条更正会影响哪些结果 | [工作方法和清单格式](docs/workflow.md) |
 | 换电脑或换运行框架 | [迁移演练](adapters/START.md) |
 | 在 Windows 上配置三助手协作、共享工具和手机看板 | [可选适配器](adapters/windows/README.md) · [给 Codex 的部署提示词](adapters/windows/PROMPT.md) |
