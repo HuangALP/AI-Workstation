@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<!--HEALTH_CSP-->
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工作站健康与版本管理</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#14283d;--muted:#53687b;--edge:#dce4ea;--teal:#036e63;--pale:#e4f5ef;--paper:#fff}
+body{margin:0;background:#f3f6f9;color:var(--ink);font:14px/1.55 system-ui,"Microsoft YaHei",sans-serif}
+main{width:min(1152px,94%);margin:auto;padding:32px 0 22px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(21px,3vw,27px);letter-spacing:.02em}
+h2{font-size:18px}
+svg{display:block;flex:none;width:18px;height:18px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+small,.sub,footer{color:var(--muted);font-size:13px}
+small{display:block;font-weight:400}
+button,summary,select{cursor:pointer;color:inherit;font:inherit}
+summary{list-style:none}
+summary::-webkit-details-marker{display:none}
+button{border:0;background:none;padding:0}
+:focus-visible{outline:3px solid #367db9;outline-offset:2px}
+.row,.action,.pill,.key{display:flex;align-items:center;gap:8px}
+.spread{justify-content:space-between;gap:16px}
+.brand{gap:14px}
+.mark{width:48px;height:48px;padding:8px;border-radius:14px;color:white;background:var(--teal)}
+.action{border:1px solid #c9d5df;background:white;padding:8px 13px;border-radius:9px;font-weight:600}
+.action:hover,.filter:hover{background:#ebf1f5}
+#reload{background:#16374a;color:white;border-color:#16374a}
+#reload:hover{background:#23546b}
+.note{padding:13px 18px;margin-top:16px;border-radius:10px;overflow-wrap:anywhere}
+#how{background:#e2eef9;color:#204f79}
+.command,.tools{flex-wrap:wrap}
+.command{margin:10px 0}
+.command code{background:#fff;padding:8px 10px;border-radius:6px;user-select:all;min-width:0}
+.command .action,#reset{padding:6px 10px}
+.tools{min-width:0}
+#client{max-width:100%;padding:6px 9px;border:1px solid #c9d5df;background:white;border-radius:7px;font-size:13px}
+#empty{padding:16px 22px;border-top:1px solid var(--edge);flex-wrap:wrap}
+.note strong{margin-right:8px}
+.warn{background:#fff2d7;color:#854600}
+.bad{background:#fde9e9;color:#9b2635}
+.good{background:var(--pale);color:var(--teal)}
+.local{background:#eaf0ff;color:#345699}
+.neutral{background:#eff2f6;color:#475972}
+.panel{border:1px solid var(--edge);border-radius:15px;background:var(--paper);box-shadow:0 3px 8px #132b4005;margin-top:20px}
+.overview{display:grid;grid-template-columns:1fr 1.4fr 1.1fr;padding:20px 0}
+.metric{min-width:0;padding:0 24px}
+.metric+.metric{border-left:1px solid var(--edge)}
+.key{color:var(--muted);font-size:13px;font-weight:600}
+.value{margin:8px 0 5px;font-size:21px;font-weight:650;line-height:1.45}
+.pill{display:inline-flex;border-radius:6px;padding:3px 9px;font-weight:600;font-size:13px;white-space:nowrap}
+.pill:before{content:"";height:6px;width:6px;border-radius:50%;background:currentColor}
+#first{font-size:13px;margin-top:5px;font-weight:600;overflow-wrap:anywhere}
+.time{font-size:13px;font-variant-numeric:tabular-nums}
+.time span{display:inline-block;min-width:42px;color:var(--muted)}
+.section{padding:18px 22px 14px;flex-wrap:wrap;gap:10px}
+.section .sub{font-weight:400}
+#filters{display:flex;flex-wrap:wrap;gap:4px}
+.filter{padding:6px 11px;border-radius:7px;color:var(--muted);font-size:13px;font-weight:550}
+.filter[aria-pressed=true]{background:var(--pale);color:var(--teal)}
+.grid{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr 18px;align-items:center;gap:16px;padding:11px 22px}
+.labels{background:#f7f9fb;color:var(--muted);font-size:13px;border-top:1px solid var(--edge)}
+.component{border-top:1px solid var(--edge)}
+.component:last-child{border-radius:0 0 15px 15px}
+.component[open],.component:hover{background:#f8fbfd}
+.component summary:after{content:"";width:7px;height:7px;border:solid #63788b;border-width:0 1.7px 1.7px 0;transform:rotate(45deg);justify-self:center}
+.component[open] summary:after{transform:rotate(225deg)}
+.component[open] summary{padding-bottom:8px}
+.name{font-weight:650;overflow-wrap:anywhere;min-width:0}
+.name small{font-size:12px}
+.name code{font-size:14px;font-weight:600}
+.match{color:var(--teal)}
+.changed{color:#a32a32;font-weight:600}
+.none,.base{color:var(--muted)}
+.more{margin:0 22px 14px;border-left:3px solid #a3c7c3;padding:0 12px;font-size:13px;overflow-wrap:anywhere}
+.more p+p{margin-top:4px}
+footer{padding:16px 3px}
+footer p+p{margin-top:4px}
+[hidden]{display:none}
+@media(max-width:900px){
+  .overview{grid-template-columns:1fr 1fr}
+  .metric{padding:0 18px}
+  .metric:last-child{grid-column:1/-1;display:flex;gap:10px 22px;align-items:center;flex-wrap:wrap;border:0;border-top:1px solid var(--edge);margin-top:16px;padding-top:14px}
+  .metric:last-child .value{margin:0;font-size:16px}
+  .grid{gap:8px;padding-inline:16px}
+  .section{padding-inline:16px}
+}
+@media(max-width:700px){
+  main{padding-top:18px;width:94%}
+  header{flex-wrap:wrap}
+  .brand{gap:9px}
+  .brand h1{font-size:clamp(17px,6vw,22px)}
+  .brand .mark{width:40px;height:40px}
+  .actions{width:100%}
+  .action{justify-content:center;flex:1;padding:8px 5px}
+  .overview{display:block;padding:0}
+  .metric,.metric:last-child{padding:13px 15px;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:5px 10px;margin:0}
+  .metric+.metric{border:0;border-top:1px solid var(--edge)}
+  .metric .value,.metric:last-child .value{font-size:16px;justify-self:end;margin:0}
+  .metric small,.time,#first{grid-column:1/-1}
+  #first{margin-top:0}
+  .labels{display:none}
+  .grid{grid-template-columns:minmax(0,1fr) auto 14px;gap:7px 8px;padding:12px 14px}
+  .grid:after{grid-column:3;grid-row:1}
+  .evidence,.base{font-size:12px;grid-column:1/3}
+  .evidence:before{content:"已验指纹　";color:var(--muted)}
+  .base:before{content:"对照旧版　"}
+  .more{margin-inline:14px}
+  .section{display:block;padding:14px 12px 10px}
+  .tools{margin-top:9px}
+  .filter{padding:5px 8px}
+  .panel{margin-top:14px}
+}
+</style>
+</head>
+<body>
+<main>
+<header class="row spread">
+  <div class="row brand">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 12V8a3 3 0 0 1 3-3h18a3 3 0 0 1 3 3v4M4 19v2a3 3 0 0 0 3 3h18a3 3 0 0 0 3-3v-2M16 24v4m-6 0h12M2 16h7l3-5 4 9 4-12 3 8h7"/></svg>
+    <div><h1>工作站健康与版本管理</h1><p class="sub" id="mode">本机离线快照 · 非实时</p></div>
+  </div>
+  <div class="row actions">
+    <button type="button" class="action" id="help" aria-expanded="false" aria-controls="how">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.6 2.5c-1 .7-1.6 1-1.6 2.3M12 17h.01"/></svg>如何更新
+    </button>
+    <button type="button" class="action" id="reload" title="只重新载入文件，不触发检查">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-.8 6M20 4v6h-6"/></svg>重新载入页面
+    </button>
+  </div>
+</header>
+<div id="how" class="note" hidden>
+  <strong>先重新检查，再载入。</strong>使用 Windows 专用入口时，运行本机已配置的检查命令。导入报告时，先用 versions.py 重新核对，再用新报告生成页面。演示版可重跑原示例。更新后点「重新载入页面」只会重读文件，不会启动检查。
+</div>
+<div class="note warn" role="status" id="notice" hidden></div>
+<section class="panel overview" aria-label="检查概况">
+  <div class="metric">
+    <div class="key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>Atlas 回环检查</div>
+    <div class="value" id="health"></div>
+    <small id="advice"></small>
+  </div>
+  <div class="metric">
+    <div class="key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-4M8 13l3 3 5-6"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>版本与本机指纹</div>
+    <div class="value" id="priority"></div>
+    <small id="summary"></small>
+    <p id="first"></p>
+  </div>
+  <div class="metric">
+    <div class="key"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg>快照时间 · 本地时区</div>
+    <div class="value" id="age"></div>
+    <p class="time"><span>采样</span><time id="checked"></time></p>
+    <p class="time"><span>生成</span><time id="generated"></time></p>
+  </div>
+</section>
+<section class="panel" aria-label="组件核对">
+  <div class="row spread section">
+    <h2>组件核对 <span class="sub">· 关注项优先，点行展开建议</span></h2>
+    <div class="row tools">
+      <select id="client" aria-label="按所属端筛选">
+        <option value="">全部端</option>
+        <option value="codex">Codex</option>
+        <option value="antigravity">Antigravity</option>
+        <option value="dsh">DeepSeek Harness</option>
+        <option value="atlas">Atlas</option>
+      </select>
+      <div id="filters" role="group" aria-label="按检查结果筛选"></div>
+    </div>
+  </div>
+  <div class="grid labels" aria-hidden="true"><span>组件</span><span>版本判断</span><span>已验指纹</span><span>对照旧版</span></div>
+  <div id="items"></div>
+  <div id="empty" class="row" hidden>
+    <span id="emptyText" role="status"></span>
+    <button id="reset" class="action" type="button">重置筛选</button>
+  </div>
+</section>
+<footer>
+  <p>固定目标 <code id="target"></code> · 未查询远端最新版本。</p>
+  <p>指纹相符表示与本机已验收的记录一致，不能证明当前已加载。定制本身不代表故障。健康检查仅反映采样时的 Atlas 本机回环状态。</p>
+</footer>
+</main>
+<script>
+"use strict";
+const data = __HEALTH_DATA__;
+const byId = id => document.getElementById(id);
+function element(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+byId("help").addEventListener("click", () => {
+  const how = byId("how");
+  how.hidden = !how.hidden;
+  byId("help").setAttribute("aria-expanded", String(!how.hidden));
+});
+byId("reload").addEventListener("click", () => location.reload());
+if (data.demo) {
+  byId("mode").textContent = "演示数据 · 虚构快照 · 非实时";
+  byId("mode").className = "pill warn";
+}
+byId("target").textContent = data.target;
+const health = {
+  running: ["运行中","good","采样时收到本机响应。"],
+  paused: ["已暂停","neutral","保留暂停设置，按需核对暂停原因。"],
+  unreachable: ["无法连接","bad","先核对本机运行状态和暂停设置。"],
+  unknown: ["未确认","warn","没有可确认的本机回环结果。"]
+}[data.health];
+byId("health").append(element("span", health[0], "pill "+health[1]));
+byId("advice").textContent = health[2];
+const checked = Date.parse(data.checkedAt);
+const generated = Date.parse(data.generatedAt);
+const format = new Intl.DateTimeFormat("zh-CN", {year:"numeric",month:"2-digit",day:"2-digit",
+  hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+function showDate(id, value) {
+  if (!Number.isFinite(value)) {
+    byId(id).textContent = "未提供";
+    return;
+  }
+  byId(id).dateTime = new Date(value).toISOString();
+  byId(id).textContent = format.format(value);
+}
+showDate("checked",checked);
+showDate("generated",generated);
+function updateAge() {
+  const now = Date.now(), elapsed = now-checked;
+  let label, warning = "";
+  if (!Number.isFinite(generated) || generated > now || checked > generated || elapsed < 0) {
+    label = "时钟异常";
+    warning = "快照已过期 · 时间顺序异常，请校准本机时间后重新检查。";
+  } else if (!Number.isFinite(checked)) {
+    label = "采样时间未知";
+    warning = "无法判断快照时效。生成时间不能代替采样时间，请重新检查。";
+  } else {
+    const minutes = Math.floor(elapsed/60000);
+    label = minutes < 1 ? "不到 1 分钟前采样" : minutes+" 分钟前采样";
+    if (elapsed > 900000) {
+      label = "已过期";
+      warning = "快照已过期 · 采样已超过 15 分钟。请按「如何更新」重新检查，再载入页面。";
+    }
+  }
+  byId("age").textContent = label;
+  byId("notice").textContent = warning;
+  byId("notice").hidden = !warning;
+}
+updateAge();
+setInterval(updateAge, 10000);
+document.addEventListener("visibilitychange", updateAge);
+const states = {
+  conflict: ["有冲突","bad","本机和目标都改过。以旧版为参照逐处核对，保留本机限制，不直接覆盖。"],
+  missing: ["缺失","warn","核实文件路径和安装需求。新增文件须单独确认。"],
+  unknown: ["待核实","warn","先核对有效文件、旧版依据和内容，不能据此判断需要升级。"],
+  upgrade: ["可升级","local","本机与旧版相同。先预览目标差异和回退方案，确认后再处理。"],
+  custom: ["本机定制","local","目标与旧版相同，本机内容有差异。保留定制，核对差异用途。"],
+  same: ["与目标一致","good","比较范围内内容一致，无需覆盖。实际加载情况需另行验证。"]
+};
+const fingerprints = {
+  match: ["相符","与本机已验指纹相符。指纹和上游版本分别判断。"],
+  changed: ["已变化","与本机已验指纹不同。先查明后续编辑，不要直接更新验收记录。"],
+  none: ["无依据","缺少可比的本机验收指纹，不能确认是否保留了已验内容。"]
+};
+function rank(item) {
+  if (item.evidence === "changed") return -1;
+  return Object.keys(states).indexOf(item.status);
+}
+const items = [...data.items].sort((a,b) => rank(a)-rank(b));
+const attention = item => rank(item) <= 2;
+const count = items.filter(attention).length;
+const matches = items.filter(i => i.evidence === "match").length;
+const unverified = items.filter(i => i.evidence === "none").length;
+const upgrades = items.filter(i => i.status === "upgrade").length;
+byId("priority").textContent = count ? count+" 项需关注" : upgrades ? upgrades+" 项可升级" : "无优先关注项";
+byId("summary").textContent = matches+" / "+(items.length-unverified)+" 项指纹相符 · "+unverified+" 项无依据";
+function nextStep(item) {
+  if (!item) return "请核实本次选择的组件。";
+  const name = item.id==="rules" ? "全局规则" : item.id;
+  if (item.evidence==="changed") return name+"：先查明指纹变化原因。";
+  if (item.id==="rules" && item.status==="unknown" && item.evidence==="match") {
+    return "先核实覆盖文件或散装规则，不直接覆盖。";
+  }
+  const advice = {
+    conflict:"先对照旧版核对冲突。",
+    unknown:"先核对生效位置和旧版依据。",
+    missing:"先核实文件位置和安装需求。",
+    upgrade:"先预览升级差异。",
+    custom:"保留本机定制。",
+    same:"内容一致，无需覆盖。"
+  };
+  return name+"："+advice[item.status];
+}
+byId("first").textContent = nextStep(items[0]);
+function component(item) {
+  const [client, name] = item.id.split(".",2);
+  const app = {codex:"Codex",antigravity:"Antigravity",dsh:"DeepSeek Harness",atlas:"Atlas",rules:"Codex"}[client];
+  const title = client === "rules" ? "全局规则" : client === "atlas" ? name+".py" : name;
+  const [label,color,action] = states[item.status];
+  const [proof,detail] = fingerprints[item.evidence];
+  const row = element("details",null,"component");
+  const line = element("summary",null,"grid");
+  const heading = element("span",null,"name");
+  heading.append(element(client === "rules" ? "span" : "code",title),element("small",app));
+  const status = element("span");
+  status.append(element("span",label,"pill "+color));
+  line.append(heading,status,element("span",proof,"evidence "+item.evidence),
+    element("code",item.base ? item.base.slice(0,10) : "未指定","base"));
+  const more = element("div",null,"more");
+  more.append(element("p",action),element("p",detail));
+  if (client === "rules") more.append(element("p","只比较托管区块。请核对有效规则位置、覆盖文件和区块标记。"));
+  const ref = element("p","组件 ","sub");
+  ref.append(element("code",item.id));
+  if (item.base) ref.append(" · 对照旧版 ",element("code",item.base));
+  more.append(ref);
+  row.append(line,more);
+  return row;
+}
+const rows = items.map(component);
+byId("items").append(...rows);
+const filters = [["全部",()=>true],["需关注",attention],["可升级",i=>i.status==="upgrade"],
+  ["本机定制",i=>i.status==="custom"],["与目标一致",i=>i.status==="same"]];
+const client = byId("client");
+let active = 0;
+function updateFilters() {
+  const matchesClient = item => !client.value || (item.id==="rules" ? "codex" : item.id.split(".")[0]) === client.value;
+  const selected = items.filter(matchesClient);
+  filters.forEach(([name,accept],index) => {
+    const button = byId("filters").children[index];
+    const total = selected.filter(accept).length;
+    button.textContent = name+" "+total;
+    button.setAttribute("aria-pressed",String(active===index));
+    button.hidden = !total && index!==active && index!==0;
+  });
+  rows.forEach((row,i)=>{row.hidden = !matchesClient(items[i]) || !filters[active][1](items[i]);});
+  byId("empty").hidden = rows.some(row=>!row.hidden);
+  byId("emptyText").textContent = items.length ? "没有符合当前筛选条件的组件。" : "本次没有组件记录。";
+  byId("reset").hidden = !items.length;
+}
+filters.forEach((_,index)=>{
+  const button = element("button",null,"filter");
+  button.type = "button";
+  button.addEventListener("click",()=>{
+    active = index;
+    updateFilters();
+  });
+  byId("filters").append(button);
+});
+client.addEventListener("change",updateFilters);
+byId("reset").addEventListener("click",()=>{
+  active = 0;
+  client.value = "";
+  updateFilters();
+  client.focus();
+});
+updateFilters();
+</script>
+</body>
+</html>

@@ -27,6 +27,13 @@
 !/tools/version_git.py
 !/tests/test_versions.py
 !/docs/versions.md
+!/tools/health.py
+!/tools/health.html
+!/tests/test_health.py
+!/tests/test_health_snapshot.py
+!/docs/health.md
+!/docs/health-personal.md
+!/adapters/windows/health_snapshot.py
 # Optional Windows adapters. Keep generated state and snapshots excluded.
 !/adapters/windows/atlas/autotrack.py
 !/adapters/windows/atlas/test_tracking.py
