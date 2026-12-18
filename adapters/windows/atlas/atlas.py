@@ -80,7 +80,7 @@ def serve():
     server.prefix='/'+key+'/'
     server.host='127.0.0.1:'+str(server.server_port)
     url='http://'+server.host+server.prefix
-    server.monitor=Monitor()
+    server.monitor=Monitor(persist=bg)
     threading.Thread(target=server.monitor.run,daemon=True).start()
     if bg:
         STOP.unlink(missing_ok=True)

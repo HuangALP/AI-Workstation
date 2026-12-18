@@ -47,7 +47,12 @@ def connect(p):
     finally:conn.close()
 
 def new(agent,uid,mode,folder,start,end,title=''):
-    return dict(agent=agent,id=agent[0]+':'+uid,mode=mode,project=project(folder),start=ms(start),end=ms(end),
+    # Match the same workspace across Windows paths and file: URIs without exposing paths.
+    path=str(folder or '').replace('\\','/')
+    if path.lower().startswith('file:///'):path=unquote(path[8:])
+    path=path.removeprefix('//?/').rstrip('/').casefold()
+    key=hashlib.sha256(path.encode('utf8')).hexdigest()[:16] if path else ''
+    return dict(agent=agent,id=agent[0]+':'+uid,mode=mode,project=project(folder),workspace=key,start=ms(start),end=ms(end),
         title=safe(title,88),status='Recorded',events=[],tags=set(),parent='',partial=False)
 def event(s,t,kind,label):
     if label:s['events'].append([ms(t) or s['start'],kind,safe(label,370 if kind in ('answer','request') else 100)])

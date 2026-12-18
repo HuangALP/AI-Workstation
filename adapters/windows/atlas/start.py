@@ -8,12 +8,15 @@ from history import collect
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     action=parser.add_mutually_exclusive_group(required=True)
-    for option in ['open','start','stop','report','background','snapshot','health']:
+    for option in ['open','start','stop','login','report','background','snapshot','health']:
         action.add_argument('--'+option,action='store_true')
     parser.add_argument('--hours',type=float,default=24)
     parser.add_argument('--folders',action='store_true')
     parser.add_argument('--project')
     args=parser.parse_args()
+    paused=monitor.STATE/'paused'
+    if args.login and paused.exists():
+        raise SystemExit(0)
     if args.report:
         if not 0<args.hours<=87600:parser.error('Hours must be positive and at most 87600.')
         data=collect()
@@ -27,11 +30,15 @@ if __name__=='__main__':
     elif args.background:atlas.serve()
     elif args.snapshot:atlas.snapshot()
     elif args.stop:
+        monitor.STATE.mkdir(parents=True,exist_ok=True)
+        paused.touch()
         monitor.stop()
         if sys.platform=='win32':
             import mobile_access
             mobile_access.stop()
     else:
+        if not args.login:
+            paused.unlink(missing_ok=True)
         monitor.launch(args.open)
         if sys.platform=='win32':
             import mobile_access

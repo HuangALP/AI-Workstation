@@ -56,3 +56,12 @@
 .boardSummary button{padding:8px 10px;font-size:12px}
 .boardJump{padding:12px;font-size:13px}
 }
+.boardAuto{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:10px 14px;color:#156650;background:#def3eb;border-radius:12px;margin-bottom:14px}
+.boardAuto small{color:#346256}
+.boardTeam button small:nth-of-type(2){grid-column:1/-1}
+.boardSignal{display:grid;width:100%;padding:14px 20px;gap:5px;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+.boardSignal:hover{background:#f5fbfa}
+.boardSignal .signalTop{display:flex;align-items:center;flex-wrap:wrap;gap:7px;font-size:13px}
+.boardSignal .signalTop time{font-size:12px;color:var(--mut);margin-right:auto}
+.boardCard details[data-track] summary{padding:11px 20px;cursor:pointer;color:var(--green)}
+@media(max-width:630px){.boardSignal{padding:12px}.boardSignal .signalTop .boardBadge{max-width:100%}}

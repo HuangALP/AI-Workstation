@@ -33,6 +33,7 @@ def files(home, local, parts):
     if 'atlas' in parts:
         for name in ('atlas.py','history.py','start.py','monitor.py','mobile_access.py',
                      'board.py','board.js','board.css','test_board.py','board_test.cjs',
+                     'autotrack.py','test_tracking.py',
                      'deepseek.cjs','index.html','language.js','localize.js','insights.js',
                      'Start Atlas.cmd','Stop Atlas.cmd','Mobile Atlas.cmd','Enable Mobile.cmd','Disable Mobile.cmd'):
             add('atlas/'+name,atlas)

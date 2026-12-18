@@ -33,6 +33,22 @@ async function test(){
  await p.locator('.boardTools select').last().selectOption('review')
  assert.equal(await p.locator('.boardRow').count(),2)
  await p.locator('.boardTools .action').click()
+ d.board.tracking=true
+ d.board.revision++
+ d.board.projects.push({id:'auto1',name:'自动发现的项目',updated:0,latest:Date.now(),tasks:[],activity:[
+   {sid:'demo',agent:'DeepSeek',signal:'Recent request',at:Date.now(),title:'检查交付物 <b>文字</b>',rounds:1,files:0,errors:0}]})
+ await p.locator('#refresh').click()
+ await p.locator('.boardSignal').waitFor()
+ assert.equal(await p.locator('.boardCard').count(),2)
+ assert.equal(await p.locator('.boardSignal b').count(),0)
+ await p.locator('.boardTools select').last().selectOption('auto')
+ assert.equal(await p.locator('.boardRow').count(),0)
+ assert.equal(await p.locator('.boardSignal').count(),1)
+ d.board.revision++
+ d.board.projects[1].activity[0].signal='Reply recorded'
+ await p.locator('#refresh').click()
+ await p.locator('.boardSignal .review').waitFor()
+ await p.locator('.boardTools .action').click()
  for(const lang of ['zh','both','en']){
   await p.locator('#language').selectOption(lang)
   for(const width of [320,390,768,1280]){

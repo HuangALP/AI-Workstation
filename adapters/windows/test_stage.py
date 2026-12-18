@@ -48,5 +48,18 @@ class StageTest(unittest.TestCase):
         self.assertEqual(stage(self.home,self.local,['skills'],True),2)
         self.assertEqual(target.read_bytes(),b'user edits')
 
+    def test_tracking_is_staged_without_private_state(self):
+        root=self.local/'AgentAtlas'
+        root.mkdir(parents=True)
+        settings=root/'tracking.json'
+        settings.write_bytes(b'{"enabled":false}')
+        self.assertEqual(stage(self.home,self.local,['atlas'],True),0)
+        for name in ('autotrack.py','test_tracking.py','monitor.py','start.py'):
+            self.assertTrue((root/'app'/name).is_file())
+        self.assertEqual(settings.read_bytes(),b'{"enabled":false}')
+        self.assertFalse((root/'auto-index.json').exists())
+        self.assertFalse((root/'projects').exists())
+        self.assertFalse((root/'Tailscale').exists())
+
 if __name__=='__main__':
     unittest.main()

@@ -4,6 +4,7 @@ from pathlib import Path
 from datetime import datetime
 from history import C,G,D,H,HERE,collect
 from board import read_board
+import autotrack
 
 STATE=Path(os.environ.get('LOCALAPPDATA',str(H)))/'AgentAtlas'
 INFO=STATE/'monitor.json'
@@ -65,7 +66,9 @@ def metrics(data,hours=24,show_names=False):
     return result
 
 class Monitor:
-    def __init__(self):
+    def __init__(self,persist=False):
+        self.persist=persist
+        self.tracked=None
         self.value=None
         self.previous=None
         self.last=0
@@ -74,15 +77,6 @@ class Monitor:
         self.finished=threading.Event()
         self.tick()
     def tick(self):
-        try:
-            board=read_board()
-            if not self.board or any(board[k]!=self.board[k] for k in ('projects','errors')):
-                board['revision']=time.time_ns()//1000000
-            else:
-                board['revision']=self.board['revision']
-            self.board=board
-        except Exception:
-            self.board=dict(projects=[],errors=['projects'],scanned=0,revision=int(time.time()*1000))
         try:
             sig=fingerprint()
             if self.value is None or sig!=self.previous or self.failed or time.monotonic()-self.last>120:
@@ -94,6 +88,29 @@ class Monitor:
         except Exception:
             self.failed=True
             if self.value is None:raise
+        try:
+            board=read_board()
+            try:
+                autotrack.apply(board,self.value,board['scanned'])
+                if self.failed:board['partial']=True
+            except Exception:
+                board=read_board()
+                board['errors'].append('tracking.json')
+            if self.persist and board.get('tracking') and not board.get('partial'):
+                tracked=autotrack.index(board)
+                if self.tracked!=tracked:
+                    try:
+                        atomic(STATE/'auto-index.json',tracked)
+                        self.tracked=tracked
+                    except OSError:
+                        board['errors'].append('auto-index.json')
+            if not self.board or any(board.get(k)!=self.board.get(k) for k in ('projects','errors','tracking','days','partial')):
+                board['revision']=max(time.time_ns()//1000000,(self.board or {}).get('revision',0)+1)
+            else:
+                board['revision']=self.board['revision']
+            self.board=board
+        except Exception:
+            self.board=dict(projects=[],errors=['projects'],scanned=0,revision=int(time.time()*1000))
     def get(self):
         result=dict(self.value)
         result['board']=self.board

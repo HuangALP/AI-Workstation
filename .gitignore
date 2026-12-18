@@ -15,6 +15,10 @@
 !/tests/test_workstation.py
 !/docs/workflow.md
 # Optional Windows adapters. Keep generated state and snapshots excluded.
+!/adapters/windows/atlas/autotrack.py
+!/adapters/windows/atlas/test_tracking.py
+!/adapters/windows/configure-tracking.ps1
+!/adapters/windows/tracking.example.json
 !/adapters/windows/BOARD.md
 !/adapters/windows/atlas/board.py
 !/adapters/windows/atlas/board.js

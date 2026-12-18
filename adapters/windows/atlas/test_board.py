@@ -61,7 +61,8 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(board.read_board(self.root)['errors'],['sample'])
 
     def test_refresh_no_chat(self):
-        with patch.object(monitor,'read_board',lambda:board.read_board(self.root)), \
+        with patch.object(monitor.autotrack,'config',return_value={}), \
+             patch.object(monitor,'read_board',lambda:board.read_board(self.root)), \
              patch.object(monitor,'fingerprint',lambda:{}), \
              patch.object(monitor,'collect',return_value={'stamp':1,'sessions':[],'links':[],'warnings':[]}) as collect:
             m=monitor.Monitor()
