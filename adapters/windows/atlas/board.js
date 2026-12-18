@@ -1,5 +1,15 @@
 icons.Board='M3 4h18v16H3z M9 4v16 M15 4v16 M5.5 8h1 M11.5 8h1 M17.5 8h1 M11.5 12h1'
 Object.assign(labels,{
+ 'Needs repair':'待修','Check STATE.md':'请检查 STATE.md','Progress hidden until repaired.':'修正后再统计进度。',
+ 'Progress hidden while records are unavailable.':'记录读取不完整，暂不统计进度。',
+ 'Projects with activity':'有动态的项目',
+ 'Owner and status filters apply to readable tasks only.':'负责人和状态只筛选可读任务，待修提示保留。',
+ 'Use a listed task status: 待办、进行中、阻塞、待验收、已验收.':'状态请填待办、进行中、阻塞、待验收或已验收。',
+ 'Use Codex, Antigravity, DeepSeek, 用户 or 待分配.':'负责人请填 Codex、Antigravity、DeepSeek、用户或待分配。',
+ 'Enter a task title.':'请补上任务名称。','Use six columns and remove extra pipes.':'请保留六列，检查是否多写了竖线。',
+ 'Use unique task titles within each milestone.':'同一里程碑内任务重名，请核对并区分名称。',
+ 'Add six separator cells with --- below the header.':'请在表头下方用六个 --- 单元格分隔。',
+ 'Restore the standard six-column task header.':'请恢复标准六列任务表头。','Add a task row below the separator.':'请在分隔行下方补充任务。',
  'Auto-tracked':'自动跟踪','Session updates':'会话动态','Working':'处理中','Recent request':'收到请求',
  'No recent update':'暂未更新','Outcome unclear':'结果待核对','Reply recorded':'已回复 · 待核对',
  'Automatic tracking':'自动登记','Tracking only':'仅跟踪动态','Activity is separate from accepted tasks.':'自动动态不计入任务验收。',
@@ -36,11 +46,37 @@ function activityView(p,rows){
 }
 const expandedTasks=new Set()
 const boardCount=(arr,key)=>arr.filter(t=>t.status===key).length
+const boardFixes={
+ status:'Use a listed task status: 待办、进行中、阻塞、待验收、已验收.',
+ owner:'Use Codex, Antigravity, DeepSeek, 用户 or 待分配.',
+ title:'Enter a task title.',columns:'Use six columns and remove extra pipes.',
+ duplicate:'Use unique task titles within each milestone.',
+ separator:'Add six separator cells with --- below the header.',
+ header:'Restore the standard six-column task header.',empty:'Add a task row below the separator.'
+}
+function repairLine({line,code}){
+ const n=Number.isSafeInteger(line)&&line>0?line:'?'
+ const zh='第 '+n+' 行',en='Line '+n
+ const where=language==='zh'?zh:language==='both'?zh+' / '+en:en
+ const fix=Object.hasOwn(boardFixes,code)?boardFixes[code]:'Check STATE.md'
+ return `<span class="boardFix"><b translate="no">${where}</b><span>${fix}</span></span>`
+}
+function repairSummary(list){
+ const affected=list.filter(p=>p.issues?.length)
+ if(!affected.length)return ''
+ const total=affected.reduce((n,p)=>n+p.issues.length,0)
+ const first=affected[0]
+ return `<span class="boardRepair"><strong><span>Needs repair</span> · ${total}</strong>
+ <span>Progress hidden until repaired.</span>
+ <span class="boardExample"><b translate="no">${esc(first.name)}</b>${repairLine(first.issues[0])}</span></span>`
+}
 function boardShortcut(){
  if(!live)return ''
  const list=data.board?.projects||[],all=list.flatMap(p=>p.tasks)
+ const unavailable=data.board?.errors?.length?'<span class="boardRepair"><strong>Task records unavailable</strong><span>Progress hidden while records are unavailable.</span></span>':''
+ const repair=unavailable+repairSummary(list)
  return `<button class="boardJump spread wrap" onclick="go('Board')"><span class="row">${icon('Board',20)}<b>Open task board</b></span>
- <span class="row"><span>Accepted</span><b>${boardCount(all,'accepted')} / ${all.length}</b><span>Blocked</span><b>${boardCount(all,'blocked')}</b> →</span></button>`
+ ${repair||`<span class="row"><span>Accepted</span><b>${boardCount(all,'accepted')} / ${all.length}</b><span>Blocked</span><b>${boardCount(all,'blocked')}</b> →</span>`}</button>`
 }
 function resetBoard(){boardProject=boardOwner=boardState='';render()}
 function boardRow(t,id){
@@ -69,13 +105,20 @@ function boardView(){
  const list=model.projects
  if(boardProject&&!list.some(p=>p.id===boardProject))boardProject=''
  const scoped=list.filter(p=>!boardProject||boardProject===p.id),all=scoped.flatMap(p=>p.tasks)
+ const repair=repairSummary(scoped)
+ const unavailable=!!model.errors.length&&!boardProject
+ const incomplete=unavailable||!!repair
  const count=k=>boardCount(all,k)
  const opt=(val,label,current,raw=false)=>`<option value="${esc(val)}" ${val===current?'selected':''} ${raw?'translate="no"':''}>${esc(label)}</option>`
  let html=`<section class="board">`
- if(model.tracking)html+=`<div class="boardAuto"><b>Automatic tracking</b><span>${list.filter(p=>p.activity?.length).length} / ${list.length}</span><small>Activity is separate from accepted tasks.</small></div>`
+ if(model.tracking){
+  const active=list.filter(p=>p.activity?.length).length
+  html+=`<div class="boardAuto"><b>Automatic tracking</b><span>${model.errors.length||repair?`<span>Projects with activity</span> ${active}`:`${active} / ${list.length}`}</span><small>Activity is separate from accepted tasks.</small></div>`
+ }
  if(model.partial)html+='<div class="notice">Some sources unavailable</div>'
- if(model.errors.length)html+=`<div class="notice"><b>Task records unavailable</b> · <span translate="no">${esc(model.errors.join(', '))}</span></div>`
+ if(model.errors.length)html+=`<div class="notice"><b>Task records unavailable</b> · <span translate="no">${esc(model.errors.join(', '))}</span>${unavailable?' <span>Progress hidden while records are unavailable.</span>':''}</div>`
  if(data.checked-model.scanned>35000)html+='<div class="notice">Some records may be stale.</div>'
+ html+=repair
  html+=`<div class="boardTools">
  <select aria-label="Project filter" onchange="boardProject=this.value;render()">${opt('','All projects',boardProject)}${list.map(p=>opt(p.id,p.name+' · '+p.id,boardProject,true)).join('')}</select>
  <select aria-label="Owner" onchange="boardOwner=this.value;render()">${boardOwners.map(v=>opt(v,ownerLabel(v),boardOwner)).join('')}</select>
@@ -84,23 +127,25 @@ function boardView(){
  <div class="boardTeam">${agents.map((a,i)=>{
   const rows=all.filter(t=>t.owner===a),open=rows.length-boardCount(rows,'accepted')
   return `<button style="--agent:${col(a)}" aria-pressed="${boardOwner===a}" onclick="boardOwner=boardOwner===agents[${i}]?'':agents[${i}];render()">
-   ${mark(a)}<strong>${a}</strong><span class="boardLoad">${open}</span><small>Open</small>
-   <small>${!rows.length?'No tasks assigned':`<span>Accepted</span> ${rows.length-open}/${rows.length}`}</small>
+   ${mark(a)}<strong>${a}</strong>${incomplete?'':`<span class="boardLoad">${open}</span><small>Open</small>
+   <small>${!rows.length?'No tasks assigned':`<span>Accepted</span> ${rows.length-open}/${rows.length}`}</small>`}
    ${model.tracking?`<small class="trackedNum"><span>Tracked sessions</span> ${scoped.flatMap(p=>p.activity||[]).filter(t=>t.agent===a).length}</small>`:''}</button>`
  }).join('')}</div>
- <div class="boardSummary">${Object.entries(boardStates).map(([k,v])=>`<button aria-pressed="${boardState===k}" onclick="boardState=boardState==='${k}'?'':'${k}';render()"><i class="boardDot ${k}"></i><span>${v}</span> <b>${count(k)}</b></button>`).join('')}</div>
- <p class="mut small">Totals include all registered tasks in the selected projects.</p>`
+ <div class="boardSummary">${Object.entries(boardStates).map(([k,v])=>`<button aria-pressed="${boardState===k}" onclick="boardState=boardState==='${k}'?'':'${k}';render()"><i class="boardDot ${k}"></i><span>${v}</span> ${incomplete?'':`<b>${count(k)}</b>`}</button>`).join('')}</div>
+ ${repair?'<p class="mut small">Owner and status filters apply to readable tasks only.</p>':unavailable?'':'<p class="mut small">Totals include all registered tasks in the selected projects.</p>'}`
  let results=0
  for(const p of scoped){
   const rows=p.tasks.filter(t=>(!boardOwner||t.owner===boardOwner)&&(!boardState||t.status===boardState))
   const activity=(!boardState||boardState==='auto')?(p.activity||[]).filter(a=>!boardOwner||boardOwner===a.agent):[]
-  if(!rows.length&&!activity.length)continue
-  results+=rows.length+activity.length
+  const issues=p.issues||[]
+  if(!rows.length&&!activity.length&&!issues.length)continue
+  results+=rows.length+activity.length+issues.length
   const done=boardCount(p.tasks,'accepted')
   html+=`<article class="card boardCard"><div class="boardHead"><div class="spread wrap"><h2 translate="no">${esc(p.name)}</h2>
-  ${p.tasks.length?`<div class="row"><b>${done} / ${p.tasks.length}</b><span>Accepted</span></div>`:'<span class="boardBadge todo">Tracking only</span>'}</div>
-  ${p.tasks.length?`<div class="boardBar">${['accepted','active','review','blocked','todo'].map(k=>`<i class="${k}" style="width:${100*boardCount(p.tasks,k)/p.tasks.length}%"></i>`).join('')}</div>`:''}
+  ${issues.length?'<span class="boardBadge review">Needs repair</span>':p.tasks.length?`<div class="row"><b>${done} / ${p.tasks.length}</b><span>Accepted</span></div>`:'<span class="boardBadge todo">Tracking only</span>'}</div>
+  ${!issues.length&&p.tasks.length?`<div class="boardBar">${['accepted','active','review','blocked','todo'].map(k=>`<i class="${k}" style="width:${100*boardCount(p.tasks,k)/p.tasks.length}%"></i>`).join('')}</div>`:''}
   <small><span translate="no">${esc(p.id)}</span> · <span>${p.updated?'Updated':'Latest activity'}</span> <time>${fmt(p.updated||p.latest,true)}</time></small></div>`
+  if(issues.length)html+=`<div class="boardRepair"><strong>Check STATE.md</strong>${issues.map(repairLine).join('')}</div>`
   html+=activityView(p,activity)
   for(const milestone of new Set(rows.map(t=>t.milestone))){
    html+=`<h3 ${milestone?'translate="no"':''}>${esc(milestone||'Other tasks')}</h3>`
@@ -108,7 +153,7 @@ function boardView(){
   }
   html+='</article>'
  }
- if(!results)html+=empty(list.length?'No tasks match these filters.':'No projects registered.')+(!list.length?'<p class="sub">Use the project-management skill to register tasks in Atlas.</p>':'')
+ if(!results&&(list.length||!unavailable))html+=empty(list.length?'No tasks match these filters.':'No projects registered.')+(!list.length?'<p class="sub">Use the project-management skill to register tasks in Atlas.</p>':'')
  html+=`<small><span>Last board scan</span> · <time id="boardScan">${fmt(model.scanned,true)}</time></small>
  <details class="card boardFolders" ${boardFoldersOpen?'open':''} ontoggle="if(this.isConnected)boardFoldersOpen=this.open"><summary>Activity by folder</summary><p class="mut small">Session activity does not establish ownership or completion.</p>`
  for(const p of projects){

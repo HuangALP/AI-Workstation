@@ -7,9 +7,10 @@ const fake=()=>({stamp:Date.now(),checked:Date.now(),sessions:[],links:[],warnin
  ['active','review','blocked','accepted','todo'].map((status,i)=>({status,title:['配置工作环境','复核数据','验证交接','记录结果','交付说明'][i],
  owner:['Codex','Antigravity','DeepSeek','Codex','待分配'][i],milestone:'第一阶段',result:'对照原件',action:'确认新版本',evidence:'log <script>bad()</script>'}))}]}})
 async function test(){
- const b=await chromium.launch({channel:'msedge',headless:true,args:['--disable-background-networking','--no-first-run']})
+ // A disposable context with no real profile, network or history endpoint.
+ const b=await chromium.launch({channel:'msedge',headless:true,args:['--disable-background-networking','--no-first-run','--disable-sync','--host-resolver-rules=MAP * ~NOTFOUND']})
  try{
- const p=await b.newPage({viewport:{width:390,height:844},locale:'zh-CN',isMobile:true,hasTouch:true})
+ const p=await b.newPage({viewport:{width:390,height:844},locale:'zh-CN',isMobile:true,hasTouch:true,serviceWorkers:'block'})
  p.setDefaultTimeout(4000)
  const errors=[]
  p.on('pageerror',e=>errors.push(e.message))
@@ -17,7 +18,13 @@ async function test(){
  const html=read('index.html').replace('__BOARD_STYLE__',()=>read('board.css')).replace('__BOARD__',()=>read('board.js'))
  .replace('__INSIGHTS__',()=>read('insights.js')).replace('__LANGUAGE__',()=>read('language.js')+'\n'+read('localize.js'))
  .replace('__ATLAS_DATA__',()=>JSON.stringify(d).replaceAll('<','\\u003c'))
- await p.route('**/*',r=>r.request().url().endsWith('/history')?r.fulfill({json:d}):r.fulfill({contentType:'text/html',body:html}))
+ await p.context().route('**/*',r=>{
+  const u=new URL(r.request().url())
+  if(u.origin!=='http://atlas.invalid')return r.abort()
+  if(u.pathname==='/history')return r.fulfill({json:d})
+  if(u.pathname==='/')return r.fulfill({contentType:'text/html',body:html})
+  return r.abort()
+ })
  await p.goto('http://atlas.invalid/#board')
  assert.deepEqual(errors,[])
  assert.equal(await p.locator('.boardRow').count(),5)
@@ -49,6 +56,27 @@ async function test(){
  await p.locator('#refresh').click()
  await p.locator('.boardSignal .review').waitFor()
  await p.locator('.boardTools .action').click()
+ const [manual,tracked]=d.board.projects
+ const sample=p.locator('.boardCard').filter({hasText:'交付清单'})
+ const auto=p.locator('.boardCard').filter({hasText:'自动发现的项目'})
+ const ratio=/\d+\s*\/\s*\d+/
+ const refresh=async()=>{d.board.revision++;await p.locator('#refresh').click()}
+ manual.issues=[{line:17,code:'status'},{line:31,code:'owner'}]
+ tracked.issues=[{line:42,code:'columns'}]
+ await refresh()
+ await sample.locator('.boardRepair').waitFor()
+ assert.match(await sample.locator('.boardRepair').innerText(),/17[\s\S]*31/)
+ assert.equal(await sample.locator('.boardRow').count(),5)
+ assert.equal(await sample.locator('.boardBar').count(),0)
+ assert.doesNotMatch(await sample.locator('.boardHead .spread').innerText(),ratio)
+ assert.doesNotMatch(await p.locator('.boardTeam').innerText(),ratio)
+ assert.match(await auto.locator('.boardRepair').innerText(),/42/)
+ assert.equal(await auto.locator('.boardSignal').count(),1)
+ assert.doesNotMatch(await auto.innerText(),/Tracking only|仅跟踪动态/)
+ await p.evaluate(()=>go('Overview'))
+ await p.locator('.boardJump .boardRepair').waitFor()
+ assert.doesNotMatch(await p.locator('.boardJump').innerText(),ratio)
+ await p.locator('.boardJump').click()
  for(const lang of ['zh','both','en']){
   await p.locator('#language').selectOption(lang)
   for(const width of [320,390,768,1280]){
@@ -58,6 +86,22 @@ async function test(){
  }
  await p.locator('#language').selectOption('zh')
  await p.setViewportSize({width:390,height:844})
+ // With no readable task or activity, the repair card must still stand alone.
+ const saved=manual.tasks
+ manual.tasks=[]
+ await refresh()
+ await p.waitForFunction(()=>!document.querySelector('.boardRow'))
+ assert.equal(await sample.locator('.boardRepair').count(),1)
+ assert.doesNotMatch(await sample.innerText(),/Tracking only|仅跟踪动态/)
+ manual.tasks=saved
+ manual.issues=[]
+ tracked.issues=[]
+ await refresh()
+ await sample.locator('.boardBar').waitFor()
+ assert.equal(await p.locator('.boardRepair').count(),0)
+ assert.equal(await sample.locator('.boardRow').count(),5)
+ assert.match(await sample.locator('.boardHead .spread').innerText(),/1\s*\/\s*5/)
+ assert.match(await auto.innerText(),/仅跟踪动态/)
  if(process.env.ATLAS_BOARD_PREVIEW)await p.screenshot({path:process.env.ATLAS_BOARD_PREVIEW})
  await p.evaluate(()=>go('Overview'))
  await p.locator('.boardJump').click()
