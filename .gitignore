@@ -23,6 +23,10 @@
 !/templates/CAPABILITIES.md
 !/tools/rules.py
 !/tests/test_rules.py
+!/tools/versions.py
+!/tools/version_git.py
+!/tests/test_versions.py
+!/docs/versions.md
 # Optional Windows adapters. Keep generated state and snapshots excluded.
 !/adapters/windows/atlas/autotrack.py
 !/adapters/windows/atlas/test_tracking.py
