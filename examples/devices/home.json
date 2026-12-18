@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "kind": "home",
+  "subscribe": [
+    "rules",
+    "workflow",
+    "codex.project-management",
+    "health"
+  ],
+  "hold": [],
+  "reviewed": {
+    "rules": [
+      "global-rules"
+    ],
+    "codex.project-management": [
+      "codex-skills"
+    ],
+    "health": [
+      "read-report"
+    ]
+  }
+}

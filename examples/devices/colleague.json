@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "kind": "colleague",
+  "subscribe": [
+    "workflow",
+    "rules",
+    "atlas.board.py",
+    "peer"
+  ],
+  "hold": [
+    "peer"
+  ],
+  "reviewed": {
+    "rules": [
+      "global-rules"
+    ],
+    "atlas.board.py": [],
+    "peer": [
+      "external-call"
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "kind": "personal",
+  "subscribe": [
+    "rules",
+    "codex.project-management",
+    "codex.harness-dispatch",
+    "atlas.board.py",
+    "atlas.monitor.py",
+    "workflow",
+    "private"
+  ],
+  "hold": [],
+  "reviewed": {
+    "rules": [
+      "global-rules"
+    ],
+    "codex.project-management": [
+      "codex-skills"
+    ],
+    "codex.harness-dispatch": [
+      "codex-skills"
+    ],
+    "atlas.board.py": [
+      "read-tasks"
+    ],
+    "atlas.monitor.py": [
+      "read-history",
+      "local-monitor"
+    ]
+  }
+}

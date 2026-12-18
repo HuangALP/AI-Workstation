@@ -86,3 +86,12 @@
 !/adapters/windows/tools/ok-use/requirements.txt
 !/adapters/windows/tools/requirements.txt
 !/adapters/windows/tools/shared_tools.py
+
+# Only synthetic device profiles and the offline planner.
+!/tools/devices.py
+!/examples/devices/work.json
+!/examples/devices/personal.json
+!/examples/devices/home.json
+!/examples/devices/colleague.json
+!/tests/test_devices.py
+!/docs/devices.md

@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "kind": "work",
+  "subscribe": [
+    "rules",
+    "codex.project-management",
+    "codex.harness-dispatch",
+    "atlas.board.py",
+    "atlas.monitor.py",
+    "versions",
+    "health",
+    "workflow",
+    "tools",
+    "desktop",
+    "peer",
+    "mobile"
+  ],
+  "hold": [
+    "mobile"
+  ],
+  "reviewed": {
+    "rules": [
+      "global-rules"
+    ],
+    "codex.project-management": [
+      "codex-skills"
+    ],
+    "codex.harness-dispatch": [
+      "codex-skills"
+    ],
+    "atlas.board.py": [
+      "read-tasks"
+    ],
+    "atlas.monitor.py": [
+      "read-history",
+      "local-monitor"
+    ],
+    "versions": [
+      "read-files"
+    ],
+    "health": [
+      "read-report"
+    ],
+    "tools": [
+      "read-files"
+    ],
+    "desktop": [
+      "desktop-control"
+    ],
+    "peer": [
+      "external-call"
+    ],
+    "mobile": [
+      "private-network",
+      "pairing"
+    ]
+  }
+}
