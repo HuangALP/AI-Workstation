@@ -23,7 +23,8 @@ $guard=Join-Path $dest 'ClashGuard.cjs'
 $check=& $exe $guard --verify
 $check
 if ($LASTEXITCODE -or !($check -match 'verified selector') -or ($check -match 'custom script|binding changed')) {throw 'Check Rule mode, proxy group and named pipe'}
-$action=New-ScheduledTaskAction -Execute "$env:windir\System32\WindowsPowerShell\v1.0\powershell.exe" -WorkingDirectory $dest -Argument '-NoProfile -NonInteractive -WindowStyle Hidden -Command "& ''.\node.exe'' ''.\ClashGuard.cjs'' --apply; exit $LASTEXITCODE"'
+& (Join-Path $PSScriptRoot 'Upgrade-Silent.ps1') -BuildOnly
+$action=New-ScheduledTaskAction -Execute (Join-Path $dest 'SilentLaunch.exe') -WorkingDirectory $dest
 $user=[Security.Principal.WindowsIdentity]::GetCurrent().Name
 $login=New-ScheduledTaskTrigger -AtLogOn -User $user
 $login.Delay='PT1M'
