@@ -14,3 +14,55 @@
 !/tools/workstation.py
 !/tests/test_workstation.py
 !/docs/workflow.md
+# Optional Windows adapters. Keep generated state and snapshots excluded.
+!/adapters/windows/atlas/autotrack.py
+!/adapters/windows/atlas/test_tracking.py
+!/adapters/windows/configure-tracking.ps1
+!/adapters/windows/tracking.example.json
+!/adapters/windows/BOARD.md
+!/adapters/windows/atlas/board.py
+!/adapters/windows/atlas/board.js
+!/adapters/windows/atlas/board.css
+!/adapters/windows/atlas/test_board.py
+!/adapters/windows/atlas/board_test.cjs
+!/adapters/windows/skills/harness-dispatch/SKILL.md
+!/adapters/windows/skills/project-management/SKILL.md
+!/adapters/windows/atlas/atlas.py
+!/adapters/windows/atlas/deepseek.cjs
+!/adapters/windows/atlas/Disable Mobile.cmd
+!/adapters/windows/atlas/Enable Mobile.cmd
+!/adapters/windows/atlas/history.py
+!/adapters/windows/atlas/index.html
+!/adapters/windows/atlas/insights.js
+!/adapters/windows/atlas/language.js
+!/adapters/windows/atlas/localize.js
+!/adapters/windows/atlas/mobile/browser_test.cjs
+!/adapters/windows/atlas/mobile/go.mod
+!/adapters/windows/atlas/mobile/go.sum
+!/adapters/windows/atlas/mobile/main.go
+!/adapters/windows/atlas/mobile/main_test.go
+!/adapters/windows/atlas/mobile/page.go
+!/adapters/windows/atlas/Mobile Atlas.cmd
+!/adapters/windows/atlas/mobile_access.py
+!/adapters/windows/atlas/monitor.py
+!/adapters/windows/atlas/Start Atlas.cmd
+!/adapters/windows/atlas/start.py
+!/adapters/windows/atlas/Stop Atlas.cmd
+!/adapters/windows/peer/Ask-Codex.ps1
+!/adapters/windows/peer/Ask-Peer.ps1
+!/adapters/windows/peer/harness-login.yml
+!/adapters/windows/peer/peer-server.cjs
+!/adapters/windows/peer/server.cjs
+!/adapters/windows/PROMPT.md
+!/adapters/windows/README.md
+!/adapters/windows/RUNBOOK.md
+!/adapters/windows/skills/ask-antigravity/SKILL.md
+!/adapters/windows/skills/ask-deepseek/SKILL.md
+!/adapters/windows/skills/atlas-status/SKILL.md
+!/adapters/windows/stage.py
+!/adapters/windows/test_stage.py
+!/adapters/windows/tools/convert_local.py
+!/adapters/windows/tools/ok-use/ok_desktop.py
+!/adapters/windows/tools/ok-use/requirements.txt
+!/adapters/windows/tools/requirements.txt
+!/adapters/windows/tools/shared_tools.py
