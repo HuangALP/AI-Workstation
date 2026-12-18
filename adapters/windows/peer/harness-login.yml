@@ -1,0 +1,7 @@
+# Use only if these plugin IDs exist in the installed headless profile.
+- id: credentials
+  disabled: false
+- id: authorization
+  disabled: false
+- id: deepseek-account
+  disabled: false

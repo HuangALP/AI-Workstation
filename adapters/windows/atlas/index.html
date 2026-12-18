@@ -1,0 +1,243 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:">
+<title>Atlas · Agent activity</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f8;color:#19202d;font:14px/1.5 "Segoe UI",Arial,sans-serif;--line:#e1e5ea;--mut:#687282;--green:#16785d}button,input,select{font:inherit;color:inherit}button,select{cursor:pointer}button{border:0;background:none;padding:0;text-align:left}button:hover{color:#166a59}button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid #44bea3;outline-offset:3px}svg{vertical-align:middle;flex:none}h1,h2,h3,p{margin:0}h1{font-size:30px;letter-spacing:-1.1px;font-weight:650}h2{font-size:17px;letter-spacing:-.35px;font-weight:650}h3{font-size:14px}.mut,small{color:var(--mut)}small,.small{font-size:12px}.mono,time,.num{font-variant-numeric:tabular-nums}.row,.spread,.btn,.nav,.mark,.dots{display:flex;align-items:center;gap:9px}.spread{justify-content:space-between}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.cap{font-size:10.5px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--mut)}aside{background:#141f2d;color:#c9d2de;position:fixed;inset:0 auto 0 0;width:220px;padding:24px 15px 16px;display:flex;flex-direction:column;overflow-y:auto;z-index:4}aside .cap{color:#90a1b5;margin:23px 13px 10px}.brand{font-size:23px;font-weight:650;letter-spacing:-.7px;color:white;gap:11px;margin:0 10px 29px}.brand svg{color:#7de2be}.nav{padding:10px 12px;font-size:13px;width:100%;gap:12px;border-radius:8px;margin:2px 0;color:#c1cddd;min-height:40px}.nav:hover{background:#233347;color:white}.nav.sel{background:#294045;color:#92f0d0;font-weight:600}.nav .num{font-size:11px;color:#9eafc3}.nav.sel .num{color:inherit}aside hr{border:0;border-top:1px solid #2c394a;margin:20px 8px 0}.under{margin-top:auto;padding-top:28px}.under small{color:#a7b5c7;display:block;padding:0 12px;font-size:11px}main{margin-left:220px;max-width:1760px}.toolbar{background:white;border-bottom:1px solid var(--line);padding:15px 3.2%;height:66px}.crumb{font-size:13px;font-weight:600}.btn,select,.search{background:white;border:1px solid #dce1e8;border-radius:8px;font-size:13px;padding:8px 12px;font-weight:500;min-height:36px}.btn:hover{background:#f3f9f7;border-color:#adc8c0}.btn.dark{background:#173c36;color:white;border-color:#173c36}.search{padding:7px 10px;gap:8px;color:var(--mut)}input{outline:none;border:none;background:none;min-width:0}.search input{width:184px;color:#263347}.dot{width:7px;height:7px;border-radius:50%;background:#29ad85;display:inline-block}.dot.static{background:#dd9331}.body{padding:26px 3.2% 40px}.sub{font-size:13px;color:var(--mut);margin-top:3px}.card{background:white;border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 4px #172a4506;overflow:hidden}.metrics{display:grid;grid-template-columns:repeat(4,1fr);margin:22px 0 18px}.metric{padding:17px 21px;position:relative}.metric+.metric{border-left:1px solid var(--line)}.metric strong{display:block;font-size:29px;font-weight:600;letter-spacing:-1px;line-height:1.4}.metric .mut{font-weight:500;font-size:13px}.metric svg{color:#8090a0}.grid{display:grid;grid-template-columns:minmax(0,1.54fr) minmax(335px,1fr);gap:18px;margin:0 0 18px}.head{padding:18px 20px 14px}.action{font-size:12px;color:var(--green);font-weight:600;white-space:nowrap}.map{background-image:radial-gradient(#dce3ea .8px,transparent .9px);background-size:16px 16px;border-block:1px solid #edf0f3;position:relative;background-color:#fbfcfe}.map>svg{width:100%;height:300px;display:block}.legend{display:flex;justify-content:center;flex-wrap:wrap;gap:15px;font-size:11.5px;color:#626f7f;padding:12px}.route{cursor:pointer}.route:hover .line,.route:focus .line{stroke-width:4}.route:hover rect{stroke:#354353}.node{cursor:pointer}.node:hover .border{stroke:#657980}.feed{padding:0 20px}.feeditem{padding:13px 0;display:block;width:100%;border-top:1px solid #edf0f3}.feeditem .row{gap:6px}.feeditem strong{font-size:13px;font-weight:600}.feeditem:hover,.tr:hover{background:#f6faf9}.feeditem time{font-size:11px;color:var(--mut)}.mark{width:28px;height:28px;justify-content:center;border-radius:8px;flex:none}.tag{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;border-radius:6px;background:#f1f3f6;color:#536072;font-weight:550;font-size:11.5px;padding:3px 7px}.good{color:#117453;background:#e4f7ef}.bad{color:#b44134;background:#fff0ed}.blue{color:#2d5ac4;background:#eaf1ff}.warn{color:#926117;background:#fff4d9}.table{min-width:740px}.overflow{overflow:auto}.tr{display:grid;grid-template-columns:1.1fr 2.5fr 1.2fr 1fr .7fr 1fr;align-items:center;gap:14px;border-top:1px solid #edf0f3;padding:14px 20px;font-size:13px;width:100%}.tr>span{min-width:0}.th,.th:hover{font-size:11.5px;font-weight:600;background:#fafbfc;color:#707c8c;padding-block:10px}.tr .ell{font-weight:550}.tr .when{text-align:right;color:var(--mut);font-size:12px}.pill{font-size:11px;padding:2px 8px;border-radius:15px;background:#eff2f5;color:#607080}.list{padding:0 20px 12px}.list .feeditem{padding:15px 0}.list .feeditem strong{font-size:14px}.list .feeditem time{font-size:12px}.empty{padding:36px 22px;text-align:center;color:#68728a}.panel{display:grid;gap:14px}.notice{padding:12px 16px;font-size:13px;border-radius:10px;margin:15px 0;background:#fff6e2;color:#805015}.text{line-height:1.65;font-size:13px;overflow-wrap:anywhere}.sm{font-size:12px}.section{padding:18px 20px}.section h2{margin-bottom:8px}.bar{background:#edf1f4;height:6px;border-radius:10px;margin:14px 0;overflow:hidden}.bar i{display:block;height:100%;background:#2eaa88}.task{padding:10px 0;border-bottom:1px solid #edf0f3}.task label{cursor:pointer}.task input{accent-color:#16785d}.task input:checked+span{text-decoration:line-through;color:#758093}.task form{width:100%}.task button{padding:4px}.forms{margin-top:14px}.forms input{padding:9px 12px;border-radius:8px;border:1px solid #dce1e8}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:16px}.intro{margin-bottom:22px}.pad{padding:18px}.foot{margin-top:20px;color:#737e8f;font-size:12px}.footer{padding:12px 20px;border-top:1px solid var(--line)}dialog{border:none;box-shadow:-8px 0 50px #13283b21;padding:0;margin:0 0 0 auto;max-height:100%;height:100%;max-width:100%;width:565px;color:inherit}dialog::backdrop{background:#15283e55}dialog .head{position:sticky;top:0;background:white;z-index:2;border-bottom:1px solid var(--line)}.detail{padding:22px}.detail h2{font-size:21px;overflow-wrap:anywhere}.detail .sub{margin:6px 0 16px}.evt{position:relative;border-left:1px solid #d6dee6;padding:0 0 18px 20px;margin-left:6px}.evt:before{content:'';position:absolute;width:9px;height:9px;border:3px solid white;box-shadow:0 0 0 1px #e5e8ee;top:3px;left:-8px;background:#9caabc;border-radius:50%}.evt.request:before,.evt.handoff:before{background:#6c58d8}.evt.answer:before,.evt.file:before{background:#1b9b75}.evt.error:before{background:#db6155}.evt p{margin-top:4px}.evt time{font-size:11px;color:#728093}.box{background:#f6f8fa;border-radius:9px;padding:14px;margin:14px 0;overflow-wrap:anywhere}.timeline{margin-top:18px}.label{margin:18px 0 10px;color:#577083}.mode{font-size:12px}.mobile{display:none}#menu{display:none}.filters{gap:6px}.filters select{max-width:155px}.health{font-size:12px;color:#647080}.task span{overflow-wrap:anywhere}
+@media(max-width:1180px){aside{width:185px}main{margin-left:185px}.grid{grid-template-columns:minmax(0,1.3fr) minmax(307px,1fr)}.metric{padding:13px}.feed{padding:0 14px}.map>svg{height:277px}.feeditem .mark{display:none}.feeditem{padding:12px 0}.feeditem strong{font-size:12px}.legend{gap:7px}.tr{padding-inline:14px}.health{display:none}}
+@media(max-width:990px){.grid{grid-template-columns:1fr}.feeditem .mark{display:flex}aside{display:none}aside.open{display:flex;width:228px;box-shadow:0 0 0 100vw #19253544}main{margin:0}#menu,.mobile{display:block}.toolbar{padding-inline:18px}.brand{justify-content:space-between}.metrics{margin-top:14px}.map>svg{height:307px}}
+@media(max-width:630px){.metrics{grid-template-columns:1fr 1fr}.metric:nth-child(3){border-left:0}.metric:nth-child(n+3){border-top:1px solid var(--line)}.search input{width:103px}.crumb,.hideSm{display:none}.map>svg{height:auto}.intro{align-items:start;flex-direction:column}h1{font-size:25px}.head{padding:14px}.grid{gap:12px}.body{padding-top:18px}.btn,select{font-size:12px;padding:7px 9px}.feeditem .mark{display:none}.list{padding:0 12px 12px}.tag{font-size:10.5px}.list .feeditem strong{font-size:12px}.metric strong{font-size:25px}.metric small{font-size:11px}.detail{padding:16px}}
+
+.loadrow{display:grid;grid-template-columns:130px minmax(40px,1fr) 40px 40px;gap:9px;width:100%;align-items:center;padding:8px 0;text-align:right;font-size:13px}
+.track,.track i{border-radius:6px;background:#eef1f5;display:block;height:10px}
+.histogram{display:flex;height:165px;gap:5px;align-items:stretch;border-bottom:1px solid #d7dfe8;margin:16px 0 8px;background:repeating-linear-gradient(to bottom,#f2f4f8 0,#f2f4f8 1px,transparent 1px,transparent 25%)}
+.histogram button{flex:1;min-width:0;display:flex;flex-direction:column-reverse;justify-content:flex-start}
+.histogram button:hover{background:#eef3f8}.histogram span{display:block;width:100%}
+@media(max-width:620px){.loadrow{grid-template-columns:110px 1fr 27px 30px;gap:6px;font-size:12px}.histogram{gap:3px}}
+
+#language{font-weight:550;max-width:155px;cursor:pointer;padding-inline:9px}
+html[lang=zh-Hans] body{font-family:"Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif}
+html[lang=zh-Hans] h1,html[lang=zh-Hans] h2{letter-spacing:0}
+.language-pair{display:inline-flex;flex-direction:column;gap:1px;vertical-align:middle}
+.english{display:block;color:inherit;opacity:.79;font-size:.85em;line-height:1.32;font-weight:400;letter-spacing:0;text-transform:none}
+h1 .english{font-size:15px;font-weight:550}
+.nav .english{font-size:11px}
+html[data-language=both] .cap{letter-spacing:.45px}
+html[data-language=both] aside .nav .ell{white-space:normal;overflow-wrap:anywhere}
+html[data-language=both] aside .nav .language-pair{display:flex;text-align:left}
+html[data-language=both] .nav{padding-block:7px}
+html[data-language=both] .head{flex-wrap:wrap}
+html[data-language=both] .metric .mut{align-items:flex-start}
+html[data-language=both] .metric small{display:block}
+html[data-language=both] .feeditem .spread{flex-wrap:wrap}
+html[data-language=both] .feeditem .mark{display:none}
+html[data-language=both] .feeditem .ell{white-space:normal}
+html[data-language=both] .feeditem strong{font-size:12px}
+html[data-language=both] .table{min-width:915px}
+html[data-language=both] .tr{grid-template-columns:1.1fr 2fr 1fr 1.4fr .55fr 1fr}
+html[data-language=both] .tag{white-space:normal;line-height:1.35}
+html[data-language=both] .filters select{max-width:220px}
+html[data-language=both] .map>svg{height:335px}
+html[data-language=both] .panel .text .language-pair{margin-bottom:6px}
+html[data-language=both] .toolbar .crumb{max-width:200px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media(max-width:1120px){html[data-language=both] .grid{grid-template-columns:1fr}.search input{width:125px}.crumb{max-width:135px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}}
+@media(max-width:760px){.toolbar{padding:10px 12px;height:auto;min-height:62px;gap:6px}.toolbar .crumb{display:none}.toolbar>.row:last-child{flex:1;min-width:0;gap:6px;justify-content:flex-end}.search{flex:1;max-width:200px;min-width:0;padding-inline:6px}.search input{width:100%;font-size:12px}#language{font-size:12px;max-width:120px}.toolbar .mode{display:none}html[data-language=both] .map>svg{height:auto}.metric{padding:11px}.intro .row{max-width:100%}.head .filters{max-width:100%}.card .head select{max-width:100%}html[data-language=both] .feeditem .spread .row{flex-wrap:wrap}}
+</style></head>
+<body><aside id="side"></aside><main><div class="toolbar spread"><div class="row"><button id="menu" aria-label="Menu" onclick="side.classList.toggle('open')">☰</button><div class="crumb" id="crumb"></div></div><div class="row"><label class="search row"><span id="glass"></span><input id="query" type="search" placeholder="Find sessions" aria-label="Search sessions"></label><select id="language" aria-label="Language / 语言" title="Language / 语言"><option value="en">English</option><option value="zh">简体中文</option><option value="both">双语 · EN</option></select><span id="mode" class="mode row"></span><button id="refresh" class="btn" title="Refresh history" aria-label="Refresh history"></button></div></div><div class="body" id="body"></div></main>
+<dialog id="drawer"><div class="head spread"><strong id="drawerTitle"></strong><button id="closeDrawer" class="btn" onclick="drawer.close()">Close ✕</button></div><div class="detail" id="details"></div></dialog>
+<script id="payload" type="application/json">__ATLAS_DATA__</script>
+<script>
+'use strict';
+const $=i=>document.getElementById(i),side=$('side'),drawer=$('drawer'),query=$('query'),body=$('body');
+let data=JSON.parse($('payload').textContent),live=location.protocol==='http:',page='Overview',project='',agent='',from='',to='',status='',days=0,showAll=false,notice='',paused=false;
+__LANGUAGE__
+const agents=['Codex','Antigravity','DeepSeek'],colors=['#147c66','#7854cd','#2865ce'],tints=['#def5ec','#eee8ff','#e2eeff'],col=a=>colors[agents.indexOf(a)],tint=a=>tints[agents.indexOf(a)];
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),enc=x=>esc(encodeURIComponent(x).replaceAll("'","%27")),attr=x=>"'"+enc(x)+"'";
+const fmt=(v,full=false)=>v?new Date(v).toLocaleString(language==='en'?'en-GB':'zh-CN',{hourCycle:'h23',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',...(full?{year:'numeric',second:'2-digit'}:{})}):'Unknown';
+const icons={Timeline:'M4 6h5v5H4z M9 8h11 M4 15h5v5H4z M9 17h11',Overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',Sessions:'M4 4h16v13H9l-5 4z M8 9h8 M8 13h5',Handoffs:'M3 7h17l-4-4 M21 17H4l4 4',Projects:'M5 21V4 M5 5c4-5 10 5 15 0v10c-5 5-11-5-15 0',Sources:'M4 6c0-5 16-5 16 0s-16 5-16 0v12c0 5 16 5 16 0V6 M4 12c0 5 16 5 16 0',folder:'M3 5h7l2 3h9v12H3z',search:'M16 16l5 5 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0',refresh:'M20 11a8 8 0 1 0-2 7 M20 5v6h-6',done:'M20 12a8 8 0 1 1-5-7 M8 11l4 4 9-11',arrow:'M3 12h17m-6-6 6 6-6 6',all:'M12 3l10 5-10 5L2 8z M2 12l10 5 10-5 M2 16l10 5 10-5',activity:'M2 12h5l3-8 4 16 3-8h5'};
+function icon(k,size=17){return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+icons[k]+'"/></svg>'}
+const paths=['M7 6l-5 6 5 6m10-12 5 6-5 6M14 4l-4 16','M3 19L12 4l9 15-9-5z M12 4v10','M3 7c2 12 15 15 18 1-3 2-5 1-7-3-1 6-5 6-11 2z M9 14l-3 4'];
+function mark(a){return '<span class="mark" style="background:'+tint(a)+';color:'+col(a)+'"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="'+paths[agents.indexOf(a)]+'"/></svg></span>'}
+const tag=s=>'<span class="tag '+(['Verified','Replied','Returned'].includes(s)?'good':['Error','Blocked'].includes(s)?'bad':['Open turn'].includes(s)?'blue':['Attempt','Unresolved'].includes(s)?'warn':'')+'">'+esc(s)+'</span>';
+const empty=x=>'<div class="empty">'+esc(x)+'</div>';
+const opts=(arr,value,label)=>'<option value="">'+label+'</option>'+arr.map(k=>'<option '+(k==value?'selected':'')+' value="'+esc(k)+'">'+esc(k)+'</option>').join('');
+const ses=id=>data.sessions.find(s=>s.id===id),count=(s,k)=>s.events.filter(e=>e[1]===k).length;
+let ss=[],ll=[],projects=[],tasks={},storage=true;
+try{tasks=JSON.parse(localStorage.getItem('atlas-v1')||'{}')}catch{storage=false}
+function go(p){page=p;from=to=status=agent='';showAll=false;query.value='';side.classList.remove('open');render();scrollTo(0,0)}
+function scope(p){project=decodeURIComponent(p);go('Overview')}
+function route(a,b){go('Handoffs');from=a;to=b;render()}
+function who(a){go('Sessions');agent=a;render()}
+__INSIGHTS__
+function sideRender(){
+ let html='<div class="brand row"><svg width="30" height="30" viewBox="0 0 32 32"><path fill="none" stroke="currentColor" stroke-width="2.2" d="M16 3 29 26 16 20 3 26z M16 3v17"/><circle cx="16" cy="20" r="3" fill="currentColor"/></svg>Atlas<button class="mobile" onclick="side.classList.remove(\'open\')">×</button></div><div class="cap" style="margin-top:0">Workspace</div>';
+ for(let k of ['Overview','Timeline','Sessions','Handoffs','Workload','Projects','Alerts'])html+='<button class="nav '+(page===k?'sel':'')+'" onclick="go(\''+k+'\')">'+icon(k)+k+(k==='Alerts'?'<span class="num" style="margin-left:auto">'+unseen(findings()).length+'</span>':'')+'</button>'
+ html+='<hr><div class="cap">Project folders</div>';
+ for(let p of ['',...projects])html+='<button class="nav '+(project===p?'sel':'')+'" onclick="scope('+attr(p)+')">'+icon(p?'folder':'all',16)+'<span class="ell grow" '+(p&&!["Peer requests","Unassigned"].includes(p)?'translate="no"':'')+'>'+esc(p||'All folders')+'</span><span class="num">'+data.sessions.filter(s=>!p||s.project===p).length+'</span></button>';
+ side.innerHTML=html+'<div class="under"><button class="nav '+(page==='Sources'?'sel':'')+'" onclick="go(\'Sources\')">'+icon('Sources')+'Data sources</button><small>Local history · '+agents.length+' agents</small></div>';
+}
+function turns(){
+ const list=[]
+ for(const s of ss){
+  let current=null,n=0
+  for(const e of s.events){
+   if(e[1]==='request'){
+    current={id:s.id,start:e[0],heading:e[2],end:e[0],items:[],links:[],n:++n,s}
+    list.push(current)
+   }
+   if(!current)continue
+   current.items.push(e);current.end=e[0]
+   if(e[1]==='handoff')current.links.push(...data.links.filter(l=>l.sender===s.id&&l.at===e[0]&&e[2].startsWith(l.target+' ')))
+  }
+ }
+ for(const t of list){
+  t.replied=t.items.some(e=>e[1]==='answer')
+  t.tools=t.items.filter(e=>e[1]==='tool').length
+  t.errors=t.items.filter(e=>e[1]==='error').length
+  t.files=t.items.filter(e=>e[1]==='file').length
+  t.links=[...new Set(t.links)]
+  t.title=live?t.heading:(t.heading.startsWith("Topic · ")?t.heading.slice(8):t.s.title)+' · request '+t.n
+  t.follow=t.links.flatMap(a=>!a.receiver?[]:data.links.filter(b=>b.sender===a.receiver&&b.at>=t.start&&b.at<=t.end+60000&&!t.links.includes(b)))
+ }
+ return list.filter(t=>!days||t.end>=data.stamp-days*86400000).sort((a,b)=>b.end-a.end)
+}
+function trace(){
+ const list=turns().filter(t=>(!agent||agent===t.s.agent)&&(!status||(status==='Multiple agents'?t.links.length:status==='Tool errors'?t.errors:status==='File activity'?t.files:!t.replied)))
+ let html='<div class="card"><div class="head spread wrap"><h2>'+list.length+' requests</h2><div class="row filters wrap"><select aria-label="Initiator" onchange="agent=this.value;render()">'+opts(agents,agent,'All agents')+'</select><select aria-label="Activity" onchange="status=this.value;render()">'+opts(['Multiple agents','File activity','Tool errors','No reply logged'],status,'All activity')+'</select></div></div>'
+ let date=''
+ for(const t of list){
+  const s=t.s,d=new Date(t.end).toLocaleDateString(language==='en'?'en-GB':'zh-CN',{weekday:'short',month:'long',day:'numeric',year:'numeric'})
+  if(date!==d){date=d;html+='<div class="th" style="padding:9px 20px;border-block:1px solid var(--line)">'+d+'</div>'}
+  const peers=[...new Set(t.links.map(l=>l.target))]
+  const routeMarks=peers.length?icon('arrow',15)+peers.map(a=>mark(a)).join(''):''
+  html+='<button class="spread wrap" style="padding:15px 20px;width:100%;border-bottom:1px solid var(--line)" onclick="turnDetail('+attr(s.id)+','+t.n+')"><span style="min-width:0;flex:1 1 280px"><span class="row small mut wrap">'+mark(s.agent)+'<b>'+s.agent+'</b>'+routeMarks+'<span>'+esc(s.project)+'</span> · '+fmt(t.end).slice(-5)+'</span><strong class="ell" style="font-weight:600;margin:8px 0 5px" '+(live?'translate="no"':'')+'>'+esc(t.title)+'</strong><span class="small mut">'+t.tools+' tools · '+t.links.length+' outbound · '+t.files+' file events'+(t.errors?' · '+t.errors+' errors':'')+'</span></span>'+tag(t.replied?'Replied':'No reply logged')+'</button>'
+ }
+ return html+(list.length?'':empty('No requests match those filters.'))+'</div>'
+}
+function turnDetail(key,n){
+ const t=turns().find(x=>x.id===decodeURIComponent(key)&&x.n===n)
+ if(!t)return
+ const tools={}
+ for(let e of t.items)if(e[1]==='tool')tools[e[2]]=(tools[e[2]]||0)+1
+ const reply=t.items.filter(e=>e[1]==='answer').at(-1)
+ let h='<div class="row">'+mark(t.s.agent)+'<strong>'+t.s.agent+' · '+esc(t.s.project)+'</strong></div><h2 style="margin:12px 0" '+(live?'translate="no"':'')+'>'+esc(t.title)+'</h2><small>'+fmt(t.start,true)+' → '+fmt(t.end,true)+'</small>'
+ h+='<div class="box text"><strong>Work recorded</strong><p>'+t.tools+' tools · '+t.errors+' errors · '+t.files+' file events</p><div class="row wrap" style="margin-top:8px">'+Object.entries(tools).map(([k,v])=>'<span class="pill">'+esc(k)+' × '+v+'</span>').join('')+'</div></div>'
+ if(t.links.length)h+='<h3 class="label">Outbound handoffs</h3>'+feed(t.links,true)
+ if(t.follow.length)h+='<h3 class="label">Further calls from linked sessions</h3>'+feed(t.follow,true)
+ h+='<h3 class="label">Last recorded reply</h3><p class="text" '+(live&&reply?'translate="no"':'')+'>'+esc(reply?.[2]||'No reply logged for this request.')+'</p>'+jump(t.s.id,'Full session')
+ show('Request '+n,h)
+}
+
+function feed(items,compact=false){
+ return items.map(l=>'<button class="feeditem" onclick="exchange('+data.links.indexOf(l)+')"><div class="spread"><div class="row">'+mark(l.origin)+'<strong>'+l.origin+'</strong>'+icon('arrow',14)+'<strong>'+l.target+'</strong></div>'+tag(l.state)+'</div><div class="spread small mut" style="margin-top:5px"><span class="ell grow">'+esc(compact?(l.token?'Connection check':l.source.split(' ·')[0]):l.source)+'</span><time>'+fmt(l.at)+'</time></div></button>').join('')||empty('No matching handoffs')
+}
+function table(items,limit=0){
+ if(!items.length)return empty('No matching sessions. Try another folder or time range.')
+ let rows=(limit?items.slice(0,limit):items).map(s=>'<button class="tr" onclick="openSession('+attr(s.id)+')"><span class="row">'+mark(s.agent)+'<span class="ell">'+s.agent+'</span></span><span><span class="ell">'+esc(s.title)+'</span><small>'+s.mode+' · '+count(s,'request')+' requests</small></span><span class="ell">'+esc(s.project)+'</span><span>'+tag(s.status)+'</span><span>'+count(s,'tool')+'</span><span class="when">'+fmt(s.end)+'</span></button>').join('')
+ return '<div class="overflow"><div class="table"><div class="tr th"><span>Agent</span><span>Session</span><span>Folder</span><span>Last state</span><span>Tools</span><span class="when">Updated ↓</span></div>'+rows+'</div></div>'
+}
+function metric(title,n,detail,key){return '<div class="metric"><div class="spread mut">'+title+icon(key)+'</div><strong class="num">'+n+'</strong><small>'+esc(detail)+'</small></div>'}
+function overview(){
+ let ok=ll.filter(l=>l.state==='Verified').length,bad=ll.filter(l=>l.state==='Blocked').length;
+ return '<div class="card metrics">'+metric('Sessions',ss.length,new Set(ss.map(s=>s.project)).size+' project folders','Sessions')+metric('Handoffs',ll.length,new Set(ll.map(l=>l.origin+l.target)).size+' of 6 routes observed','Handoffs')+metric('Verified replies',ok,'Exact challenge matches','done')+metric('Tool activity',ss.reduce((n,s)=>n+count(s,'tool'),0),bad+' blocked handoff records','activity')+'</div><div class="grid">'+graph()+'<div class="card"><div class="head spread"><h2>Recent handoffs</h2><button class="action" onclick="go(\'Handoffs\')">View all ↗</button></div><div class="feed">'+feed(ll.slice(0,5),true)+'</div></div></div><div class="grid">'+loadPanel(true)+attention()+'</div><div class="card"><div class="head spread"><h2>Latest sessions</h2><button class="action" onclick="go(\'Sessions\')">Explore sessions ↗</button></div>'+table(ss,6)+'</div>'
+}
+function tasksFor(p){return Object.hasOwn(tasks,p)?tasks[p]:[]}
+function saveTasks(){try{localStorage.setItem('atlas-v1',JSON.stringify(tasks))}catch{storage=false}render()}
+function editTask(k,i,del=false){let a=tasksFor(decodeURIComponent(k));if(del){if(!confirm(localized('Remove this milestone?')))return;a.splice(i,1)}else a[i].done=!a[i].done;saveTasks()}
+function addTask(k,form){let p=decodeURIComponent(k),v=form.elements.goal.value.trim();if(!v)return;tasks={...tasks,[p]:[...tasksFor(p),{name:v,done:false}]};saveTasks()}
+function projectCards(){
+ return (!storage?'<div class="notice">Browser storage is disabled. Milestones are temporary.</div>':'')+'<div class="cards">'+[...new Set([...projects,...Object.keys(tasks)])].filter(p=>!project||project===p).map(p=>{
+ const group=ss.filter(s=>s.project===p),a=tasksFor(p),n=a.filter(t=>t.done).length
+ return '<div class="card section"><div class="spread"><h2 translate="no">'+esc(p)+'</h2><button class="action" onclick="scope('+attr(p)+')">Open ↗</button></div><div class="mut">'+group.length+' sessions · '+new Set(group.map(s=>s.agent)).size+' agents</div>'+digest(group)+'<div class="bar"><i style="width:'+(a.length?100*n/a.length:0)+'%"></i></div><div class="spread"><strong>'+(a.length?n+' of '+a.length+' milestones':'No milestones yet')+'</strong><small>'+fmt(group[0]?.end)+'</small></div>'+a.map((t,i)=>'<div class="task spread"><label class="row"><input type="checkbox" '+(t.done?'checked':'')+' onchange="editTask('+attr(p)+','+i+')"><span>'+esc(t.name)+'</span></label><button aria-label="Remove milestone" onclick="editTask('+attr(p)+','+i+',true)">×</button></div>').join('')+'<form class="row forms" onsubmit="event.preventDefault();addTask('+attr(p)+',this)"><input class="grow" maxlength="140" name="goal" aria-label="Milestone" placeholder="Add a milestone" required><button class="btn dark">Add</button></form></div>'
+ }).join('')+'</div>'
+}
+function sources(){
+ return '<div class="panel">'+agents.map((a,i)=>'<div class="card section"><div class="spread"><div class="row">'+mark(a)+'<strong>'+a+'</strong></div><span class="pill">'+data.sessions.filter(s=>s.agent===a).length+' sessions</span></div><p class="text mut" style="margin-top:12px">'+['Local thread index and JSONL rollouts, including available archives. Internal approval reviewers are omitted. Shell calls are recognized from known CLI command patterns. Temporary Codex replies often have no saved thread.','Desktop and CLI summary databases plus known user, reply and tool fields from conversation steps. Session IDs are deduplicated. Newer or unsupported record layouts may lack details.','Local Harness session logs, including compressed JSONL and peer MCP results. No cloud sync or remote-machine history.'][i]+'</p></div>').join('')+
+ '<div class="card section text"><h2>How to read the map</h2>Arrow colors identify the sender. Each count is a recorded handoff or attempt, including tests. A multi-agent command may contribute one record per destination. Identical challenge replies are matched to local check logs or exact CLI output. Other CLI session matches require matching request text within five minutes. A folder match alone never creates a route.<br><br>'+tag('Verified')+' Matched challenge. '+tag('Returned')+' Reply or successful invocation recorded, content unverified. '+tag('Attempt')+' Outcome unknown. '+tag('Blocked')+' Failure or denial recorded.<br><br>Folder names are inferred from working directories, so equal names can be grouped. Tool activity counts recorded tool events, not every internal operation. Session state is the last recorded turn, not proof of current execution or project completion. An open turn older than 15 minutes is labeled unresolved.</div>'+
+ '<div class="card section text"><h2>Local coverage</h2>'+data.sessions.filter(s=>s.partial).length+' sessions have missing or partial timelines. Logs can omit calls, and in-progress database writes may appear later. The viewer excludes raw command output and private reasoning fields. It does not open credential files. Automated redaction of message excerpts is incomplete. Keep this view private.<br><br>'+(live?'Live mode checks the local files every 10 seconds.':'Snapshot mode. Launch Start Atlas.cmd for live updates and short request and reply excerpts.')+'</div></div>'
+}
+function render(){
+ projects=[...new Set(data.sessions.map(s=>s.project))].sort((a,b)=>data.sessions.filter(s=>s.project===b).length-data.sessions.filter(s=>s.project===a).length)
+ let cut=days?data.stamp-days*86400000:0,q=query.value.trim().toLowerCase()
+ ss=data.sessions.filter(s=>(!project||s.project===project)&&s.end>=cut&&(!q||[s.title,s.agent,s.id,s.project,zhText(s.status),s.status,...s.events.flatMap(e=>[e[2],zhText(e[2])])].join(' ').toLowerCase().includes(q)))
+ let ids=new Set(ss.map(s=>s.id))
+ ll=data.links.filter(l=>l.at>=cut&&(!(project||q)||ids.has(l.sender)||ids.has(l.receiver)))
+ sideRender()
+ $('crumb').innerHTML='Atlas &nbsp; / &nbsp; <span class="mut">'+esc(project||'All folders')+'</span>'
+ $('mode').innerHTML='<i class="dot '+(!live||notice?'static':'')+'"></i>'+(notice?'Offline':live?'Live':'Snapshot')
+ $('refresh').innerHTML=icon('refresh',15)
+ let titles={Workload:'Agent workload',Alerts:'Failure alerts',Timeline:'Request timeline',Overview:'Agent activity',Sessions:'Session explorer',Handoffs:'Handoff history',Projects:'Project progress',Sources:'Data sources'}
+ let desc={Workload:'Compare logged activity across agents. Event counts do not measure effort or productivity.',Alerts:'Review errors and denied handoffs. Historical failures may have been retried.',Timeline:'Follow each request through tool activity, peer calls and logged replies.',Overview:'Local sessions and recorded exchanges across your agents.',Sessions:'Select a session to inspect its requests, tools and replies.',Handoffs:'Inspect each call and the evidence behind it.',Projects:'Automatic activity summaries and your own milestones. Completion reflects checked milestones only.',Sources:'Coverage, evidence and limitations.'}
+ let top='<div class="intro spread wrap"><div><h1>'+titles[page]+'</h1><p class="sub">'+desc[page]+'</p></div><div class="row"><span class="health">'+fmt(data.checked||data.stamp)+'</span>'+(page==='Sources'?'':'<select aria-label="Time range" onchange="days=+this.value;render()">'+[[0,'All time'],[1,'Last 24 hours'],[7,'Last 7 days'],[30,'Last 30 days']].map(([n,x])=>'<option value="'+n+'" '+(days===n?'selected':'')+'>'+x+'</option>').join('')+'</select>')+'</div></div>'
+ let content=''
+ if(page==='Overview')content=overview()
+ if(page==='Sessions'){
+ let filtered=ss.filter(s=>(!agent||s.agent===agent)&&(!status||s.status===status))
+ content='<div class="card"><div class="head spread wrap"><h2>'+filtered.length+' sessions</h2><div class="row filters wrap"><select aria-label="Agent" onchange="agent=this.value;render()">'+opts(agents,agent,'All agents')+'</select><select aria-label="State" onchange="status=this.value;render()">'+opts([...new Set(data.sessions.map(s=>s.status))],status,'Any state')+'</select></div></div>'+table(filtered)+'</div>'}
+ if(page==='Handoffs'){
+ let filtered=ll.filter(l=>(!from||l.origin===from)&&(!to||l.target===to)&&(!status||l.state===status))
+ content='<div class="card"><div class="head spread wrap"><h2>'+filtered.length+' handoffs</h2><div class="row filters wrap"><select aria-label="Sender" onchange="from=this.value;render()">'+opts(agents,from,'Any sender')+'</select>'+icon('arrow')+'<select aria-label="Recipient" onchange="to=this.value;render()">'+opts(agents,to,'Any recipient')+'</select><select aria-label="Evidence" onchange="status=this.value;render()">'+opts(['Verified','Returned','Attempt','Blocked'],status,'All outcomes')+'</select></div></div><div class="list">'+feed(filtered)+'</div></div>'}
+ if(page==='Timeline')content=trace()
+ if(page==='Workload')content=loadPanel()
+ if(page==='Alerts')content=alertView()
+ if(page==='Projects')content=projectCards()
+ if(page==='Sources')content=sources()
+ const notes=[...data.warnings,notice].filter(Boolean)
+ body.innerHTML=top+(notes.length?'<div class="notice">'+esc(notes.join(' · '))+'</div>':'')+content+'<div class="foot spread wrap"><span>'+esc(project||'All folders')+' · '+(live?'Local scan every 10s':'Open Start Atlas.cmd for live history')+'</span><button class="action" onclick="go(\'Sources\')">How records are counted ↗</button></div>'
+ ;[side,$('crumb'),$('mode'),body].forEach(translateView)
+}
+function show(title,html){
+ $('drawerTitle').textContent=localized(title);$('details').innerHTML=html;translateView($('details'));if(!drawer.open)drawer.showModal();drawer.scrollTop=0
+}
+function jump(id,role){
+ const s=ses(id)
+ return '<div class="box"><div class="cap">'+role+'</div>'+(s?'<button class="action text" style="white-space:normal" onclick="openSession('+attr(id)+')">'+esc(s.title)+' ↗</button><br><small>'+esc(s.project)+' · '+s.mode+'</small>':'<div class="text mut">No matching saved session. The peer may have used a temporary CLI session.</div>')+'</div>'
+}
+function exchange(i){
+ const l=data.links[i];if(!l)return
+ show('Handoff details','<h2 class="row">'+mark(l.origin)+l.origin+icon('arrow')+mark(l.target)+l.target+'</h2><div class="sub">'+fmt(l.at,true)+'</div>'+tag(l.state)+'<p class="text" style="margin-top:10px">'+esc(l.source)+'</p>'+(l.token?'<div class="box"><small>Challenge reply</small><br><code>'+esc(l.token)+'</code></div>':'')+jump(l.sender,'Sending session')+jump(l.receiver,'Receiving session')+'<p class="mut text">A verified check confirms a reply at the displayed time. It does not measure the quality of a project deliverable.</p>')
+}
+function openSession(id,all=false){
+ id=decodeURIComponent(id);let s=ses(id);if(!s)return
+ const related=data.links.filter(l=>l.sender===id||l.receiver===id)
+ const kids=data.sessions.filter(x=>x.parent===id)
+ let html='<h2 translate="no">'+esc(s.title)+'</h2><div class="sub">'+esc(s.project)+' · '+s.mode+' · '+tag(s.status)+'</div><small>'+esc(id.slice(2))+'</small><div class="box text">'+fmt(s.start,true)+' → '+fmt(s.end,true)+'<br>'+count(s,'request')+' requests · '+count(s,'answer')+' replies · '+count(s,'tool')+' tool events · '+count(s,'error')+' errors</div>'
+ if(s.parent)html+=jump(s.parent,'Parent session')
+ for(let kid of kids)html+=jump(kid.id,'Child session')
+ if(related.length)html+='<details><summary style="cursor:pointer">'+related.length+' related handoffs</summary>'+feed(related,true)+'</details>'
+ html+='<div class="spread label"><h3>Timeline · newest first</h3><button class="action" onclick="openSession('+attr(id)+','+(!all)+')">'+(all?'Hide tool events':'Show tool events')+'</button></div>'
+ let events=s.events.filter(e=>all||e[1]!=='tool').reverse()
+ html+='<div class="timeline">'+(events.map(([t,k,v])=>'<div class="evt '+k+'"><div class="spread"><strong class="sm">'+esc(({request:'Request',answer:'Reply',tool:'Tool',error:'Error',file:'Artifact',handoff:'Handoff'})[k]||k)+'</strong><time>'+fmt(t,true)+'</time></div><p class="text mut" '+(live&&['request','answer'].includes(k)?'translate="no"':'')+'>'+esc(v)+'</p></div>').join('')||empty('No visible timeline entries. Try showing tool events.'))+'</div>'
+ show(s.agent+' session',html)
+}
+query.oninput=()=>{if(page!=='Sessions'){page='Sessions';status=agent=''}render();scrollTo(0,0)}
+$('glass').innerHTML=icon('search',16)
+drawer.onclick=e=>{if(e.target===drawer&&e.clientX<drawer.getBoundingClientRect().left)drawer.close()}
+document.onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('g[role="button"]'))e.target.dispatchEvent(new MouseEvent('click'));if(e.key==='Escape')side.classList.remove('open')}
+let busy=false
+async function update(){
+ if(!live){show('Snapshot','<h2>Open live history</h2><p class="text" style="margin-top:12px">Double-click <b>Start Atlas.cmd</b> in the AgentAtlas folder for updates and message excerpts. This snapshot is a point-in-time view.</p>');return}
+ if(busy||drawer.open||document.activeElement?.name==='goal')return
+ busy=true
+ try{let res=await fetch('history',{cache:'no-store'});if(!res.ok)throw Error();let next=await res.json();if(!drawer.open&&document.activeElement?.name!=='goal'){let old=data.stamp;data=next;checkIncoming(old);let retry=notice;notice='';if(old!==next.stamp||retry)render();else if(document.querySelector('.health'))document.querySelector('.health').textContent=fmt(next.checked||next.stamp)}}catch{notice='Refresh failed. Showing the last available data. Reopen Start Atlas.cmd if needed.';render()}finally{busy=false}
+}
+$('refresh').onclick=update;render()
+if(live)setInterval(()=>{if((!document.hidden||alertsEnabled)&&document.activeElement.tagName!=='SELECT')update()},10000)
+
+function graph(){
+ const xy=[[300,54],[122,251],[478,251]],dirs=[[0,1],[1,0],[0,2],[2,0],[1,2],[2,1]];
+ let svg='<svg viewBox="0 0 600 310" role="group" aria-label="Six directional routes"><defs>'+colors.map((c,i)=>'<marker id="m'+i+'" viewBox="0 0 9 9" refX="7" refY="4.5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L9 4.5 0 9z" fill="'+c+'"/></marker>').join('')+'</defs>';
+ for(let [i,j] of dirs){
+  let [x,y]=xy[i],[u,v]=xy[j],d=Math.hypot(u-x,v-y),ux=(u-x)/d,uy=(v-y)/d;
+  let a=agents[i],b=agents[j],items=ll.filter(l=>l.origin===a&&l.target===b),n=items.length;
+  let pad=i*j===2?87:60,shift=i*j===2?18:21;
+  let ap=i*j===2?pad:(35-Math.sign(uy)*ux*shift)/Math.abs(uy),bp=i*j===2?pad:(35+Math.sign(uy)*ux*shift)/Math.abs(uy);let ax=x+ux*ap-uy*shift,ay=y+uy*ap+ux*shift,bx=u-ux*(bp+7)-uy*shift,by=v-uy*(bp+7)+ux*shift;
+  let cx=(x+u)/2-uy*shift,cy=(y+v)/2+ux*shift;
+  svg+='<g class="route" role="button" tabindex="0" onclick="route(\''+a+'\',\''+b+'\')" aria-label="'+a+' to '+b+': '+n+'"><title>'+a+' → '+b+' · '+n+' records, '+items.filter(e=>e.state==='Verified').length+' verified</title><path d="M'+ax+' '+ay+' L'+bx+' '+by+'" stroke="transparent" stroke-width="22"/><path class="line" fill="none" d="M'+ax+' '+ay+' L'+bx+' '+by+'" stroke="'+colors[i]+'" stroke-width="2.3" '+(!n?'stroke-dasharray="4 5" opacity=".35"':'')+' marker-end="url(#m'+i+')"/><rect x="'+(cx-16)+'" y="'+(cy-13)+'" width="32" height="26" rx="12" fill="'+tints[i]+'" stroke="'+colors[i]+'" stroke-opacity=".28"/><text x="'+cx+'" y="'+(cy+5)+'" font-size="14" font-weight="650" text-anchor="middle" fill="'+colors[i]+'">'+n+'</text></g>'
+ }
+ xy.forEach(([x,y],i)=>{let a=agents[i],n=ss.filter(s=>s.agent===a).length;
+ svg+='<g class="node" tabindex="0" role="button" aria-label="'+a+' sessions" onclick="who(\''+a+'\')" transform="translate('+x+','+y+')"><rect x="-86" y="-31" width="172" height="66" rx="15" fill="#1c3454" opacity=".06"/><rect class="border" x="-86" y="-34" width="172" height="65" rx="14" fill="white" stroke="#d5dde5"/><rect x="-74" y="-21" width="39" height="39" rx="11" fill="'+tints[i]+'"/><path transform="translate(-67,-14)" stroke="'+colors[i]+'" d="'+paths[i]+'" fill="none" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/><text x="-25" y="-5" font-size="16" font-weight="650">'+a+'</text><text x="-25" y="14" font-size="'+(language==='both'?10:13)+'" fill="#657285">'+n+' sessions</text></g>'})
+ return '<div class="card"><div class="head spread"><h2>Communication map</h2><span class="small mut">Select a route</span></div><div class="map">'+svg+'</svg></div><div class="legend">'+agents.map(a=>'<span class="row"><i style="background:'+col(a)+'" class="dot"></i>From '+a+'</span>').join('')+'</div></div>'
+}
+
+</script></body></html>

@@ -1,0 +1,40 @@
+"""Offline tests. Never use real profiles or start agents."""
+import contextlib
+import io
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from stage import PARTS, files, stage
+
+class StageTest(unittest.TestCase):
+    def setUp(self):
+        root=tempfile.TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        self.home=Path(root.name)/'test user'
+        self.local=self.home/'Local'
+        silence=contextlib.redirect_stdout(io.StringIO())
+        silence.__enter__()
+        self.addCleanup(silence.__exit__,None,None,None)
+
+    def test_repeat(self):
+        self.assertEqual(stage(self.home,self.local,PARTS),0)
+        self.assertFalse(self.home.exists())
+        for _ in range(2):
+            self.assertEqual(stage(self.home,self.local,PARTS,True),0)
+        for path,content in files(self.home,self.local,PARTS).items():
+            self.assertEqual(path.read_bytes(),content)
+        self.assertFalse((self.local/'AgentAtlas/Tailscale').exists())
+
+    def test_conflict_late_in_plan(self):
+        target=self.local/'AgentAtlas/app/mobile/go.mod'
+        target.parent.mkdir(parents=True)
+        target.write_bytes(b'custom')
+        self.assertEqual(stage(self.home,self.local,PARTS,True),2)
+        self.assertFalse((self.home/'.dsh').exists())
+        self.assertEqual(target.read_bytes(),b'custom')
+
+if __name__=='__main__':
+    unittest.main()
