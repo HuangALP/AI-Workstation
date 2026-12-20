@@ -100,3 +100,20 @@
 !/tools/offline_demo.py
 !/tests/test_offline_demo.py
 !/docs/offline-demo.md
+
+# Atlas source files only. No runtime state, archives or binaries.
+!/adapters/windows/atlas/task_events.py
+!/adapters/windows/atlas/test_task_events.py
+!/adapters/windows/atlas/test_mobile_access.py
+!/adapters/windows/atlas/Pair Tablet.cmd
+!/adapters/windows/atlas/Unpair Tablet.cmd
+!/adapters/windows/atlas/Pair Shadowrocket.cmd
+!/adapters/windows/atlas/Unpair Shadowrocket.cmd
+!/adapters/windows/atlas/Pair iPad Shadowrocket.cmd
+!/adapters/windows/atlas/Unpair iPad Shadowrocket.cmd
+!/adapters/windows/atlas/mobile/compact.go
+!/adapters/windows/atlas/mobile/compact.html
+!/adapters/windows/atlas/mobile/compact_test.go
+!/adapters/windows/atlas/mobile/timeline.go
+!/adapters/windows/atlas/mobile/timeline_test.go
+!/adapters/windows/ATLAS-UPGRADE.md

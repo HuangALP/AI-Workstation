@@ -5,6 +5,7 @@ from datetime import datetime
 from history import C,G,D,H,HERE,collect
 from board import read_board
 import autotrack
+import task_events
 
 STATE=Path(os.environ.get('LOCALAPPDATA',str(H)))/'AgentAtlas'
 INFO=STATE/'monitor.json'
@@ -104,7 +105,8 @@ class Monitor:
                         self.tracked=tracked
                     except OSError:
                         board['errors'].append('auto-index.json')
-            if not self.board or any(board.get(k)!=self.board.get(k) for k in ('projects','errors','tracking','days','partial')):
+            if self.persist:task_events.attach(board,STATE)
+            if not self.board or any(board.get(k)!=self.board.get(k) for k in ('projects','errors','tracking','days','partial','timeline')):
                 board['revision']=max(time.time_ns()//1000000,(self.board or {}).get('revision',0)+1)
             else:
                 board['revision']=self.board['revision']

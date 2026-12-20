@@ -110,9 +110,11 @@ $ok = "$kit\ok-use\venv\Scripts\python.exe"
 
 双击 Start Atlas.cmd 查看实时看板。验证三端的合成测试事件、项目筛选、简体中文和双语。页面一般每 10 秒查询一次，查看详情、暂停或切到后台可能推迟刷新。若某端为空，先核对本机历史目录和版本，再检查扫描警告。Attempt 表示有尝试，Returned 表示已有返回，Verified 需要匹配证据，Blocked 标记阻断。检查实际内容后再判断任务成败。私聊里可请求 atlas-status，默认只报告汇总。
 
-## 6　手机配对
+## 6　手机和平板配对
 
-以下适用于尚未安装此组件的新电脑。先确认 `$ts` 没有既有节点或配对文件，确认默认节点名 atlas-work 在私网内唯一。必要时先在部署副本 main.go 中改名。使用满足 go.mod 的官方 Go 版本，保留 Go 校验和验证。已有节点需单独规划升级，不能覆盖正在运行的程序。
+已有安装先按 [Atlas 单独升级流程](ATLAS-UPGRADE.md) 保留节点名和配对。新增平板与 Shadowrocket 的操作也在该页。
+
+以下适用于尚未安装此组件的新电脑。先确认 `$ts` 没有既有节点或配对文件，确认默认节点名 atlas-work 在私网内唯一。如需指定其他名称，可在构建时使用 `-ldflags "-X main.nodeName=$nodeName"`，先核实名字，不修改上游源码。使用满足 go.mod 的官方 Go 版本，保留 Go 校验和验证。已有节点需单独规划升级，不能覆盖正在运行的程序。
 
 ```powershell
 Push-Location "$app\mobile"
@@ -142,7 +144,7 @@ try {
 
 1. 安装 [iOS](https://tailscale.com/docs/install/ios) 或 [Android](https://tailscale.com/docs/install/android) 版 Tailscale。允许 VPN，确认已连接。用同一账号打开本机生成的临时授权链接，核对新节点名后确认。过期时重新查看本机状态，必要时只重启本组件。
 2. 电脑端显示 Running 后，在手机 Safari 或 Chrome 打开输出的私网地址。地址使用 HTTP，设备间由 [Tailscale 加密](https://tailscale.com/docs/concepts/tailscale-encryption)。仅限连接 Tailscale 时访问。不要把 URL 改成公网映射。输入本机新生成的 10 位码，成功后收藏首页。
-3. 确认电脑显示 Phone paired。手机切到移动网络并保持 VPN，核对新事件可见。另一台未绑定设备应无权读取看板。没有第二台设备时只记录模拟测试。出现 pair 下载时取消下载，刷新首页后再操作。请勿关闭来源检查。
+3. 确认电脑显示 Phone paired。手机切到移动网络并保持 VPN，核对新事件可见。未绑定且未被邀请的设备应无权读取看板。移动端首页应有概览、协作、任务树和时间线。没有第二台设备时只记录模拟测试。出现 pair 下载时取消下载，刷新首页后再操作。请勿关闭来源检查。
 4. 电脑可锁屏，但休眠、关机或断网会影响访问。若已配置当前用户登录恢复，注销或重启后登录即可。手动停止过的实例会保留暂停。未配置登录恢复时请手动启动。不会注册系统级计划任务。
 
 ## 7　暂停、更新和撤回

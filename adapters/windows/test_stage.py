@@ -28,6 +28,14 @@ class StageTest(unittest.TestCase):
             self.assertEqual(path.read_bytes(),content)
         self.assertFalse((self.local/'AgentAtlas/Tailscale').exists())
 
+    def test_mobile_bundle(self):
+        self.assertEqual(stage(self.home,self.local,['atlas','mobile'],True),0)
+        app=self.local/'AgentAtlas/app'
+        for n in ['compact.go','compact.html','timeline.go','compact_test.go','timeline_test.go']:
+            self.assertTrue((app/'mobile'/n).is_file())
+        for n in ['task_events.py','test_task_events.py','test_mobile_access.py','Pair Tablet.cmd','Pair iPad Shadowrocket.cmd','Unpair Shadowrocket.cmd']:
+            self.assertTrue((app/n).is_file())
+        self.assertFalse((app.parent/'Tailscale').exists())
     def test_conflict_late_in_plan(self):
         target=self.local/'AgentAtlas/app/mobile/go.mod'
         target.parent.mkdir(parents=True)

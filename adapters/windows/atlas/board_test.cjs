@@ -8,7 +8,7 @@ const fake=()=>({stamp:Date.now(),checked:Date.now(),sessions:[],links:[],warnin
  owner:['Codex','Antigravity','DeepSeek','Codex','待分配'][i],milestone:'第一阶段',result:'对照原件',action:'确认新版本',evidence:'log <script>bad()</script>'}))}]}})
 async function test(){
  // A disposable context with no real profile, network or history endpoint.
- const b=await chromium.launch({channel:'msedge',headless:true,args:['--disable-background-networking','--no-first-run','--disable-sync','--host-resolver-rules=MAP * ~NOTFOUND']})
+ const b=await chromium.launch({channel:'msedge',headless:true,chromiumSandbox:true,args:['--disable-background-networking','--no-first-run','--disable-sync','--host-resolver-rules=MAP * ~NOTFOUND']})
  try{
  const p=await b.newPage({viewport:{width:390,height:844},locale:'zh-CN',isMobile:true,hasTouch:true,serviceWorkers:'block'})
  p.setDefaultTimeout(4000)
@@ -56,6 +56,22 @@ async function test(){
  await p.locator('#refresh').click()
  await p.locator('.boardSignal .review').waitFor()
  await p.locator('.boardTools .action').click()
+ d.board.revision++;d.board.timeline='ready'
+ d.board.projects[0].tasks[0].changes=[
+  [d.board.scanned-9*86400000,'Codex','todo','Codex','active'],
+  [d.board.scanned-1000,'DeepSeek','active','Codex','active'],
+  [d.board.scanned,'PRIVATE','review','Codex','accepted']]
+ await p.locator('#refresh').click()
+ await p.locator('.taskTrail').waitFor()
+ assert.equal(await p.locator('.taskChange').count(),1)
+ assert(!/PRIVATE|script|配置工作环境|检查交付物/.test(await p.locator('.taskTrail').innerText()))
+ await p.locator('.trailControls button').nth(1).click()
+ assert.equal(await p.locator('.taskChange').count(),2)
+ await p.locator('.trailControls button').last().click()
+ assert.equal(await p.locator('.taskChange').count(),1)
+ await p.locator('.boardTools select').nth(1).selectOption('DeepSeek')
+ assert.equal(await p.locator('.taskChange').count(),0)
+ await p.locator('.boardTools .action').click()
  const [manual,tracked]=d.board.projects
  const sample=p.locator('.boardCard').filter({hasText:'交付清单'})
  const auto=p.locator('.boardCard').filter({hasText:'自动发现的项目'})
@@ -67,6 +83,7 @@ async function test(){
  await sample.locator('.boardRepair').waitFor()
  assert.match(await sample.locator('.boardRepair').innerText(),/17[\s\S]*31/)
  assert.equal(await sample.locator('.boardRow').count(),5)
+ assert.equal(await sample.locator('.taskTrail').count(),0)
  assert.equal(await sample.locator('.boardBar').count(),0)
  assert.doesNotMatch(await sample.locator('.boardHead .spread').innerText(),ratio)
  assert.doesNotMatch(await p.locator('.boardTeam').innerText(),ratio)

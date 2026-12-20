@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Atlas · 工作概览</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f7;color:#152e36;font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:850px;margin:auto;padding:calc(19px + env(safe-area-inset-top)) 16px 36px}
+header,.row,.bar,.label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header b{font:750 23px/1.4 system-ui;letter-spacing:-1px;display:flex;align-items:center;gap:8px}
+small,.mut,footer{font-size:12px;color:#546872}button,a{color:#14685e;text-decoration:none}button{border:1px solid #cedbd9;border-radius:22px;font:inherit;font-size:14px;background:white;min-height:42px;padding:0 15px}
+h1,h2,h3,p{margin:0}h1{font-size:22px;letter-spacing:-.6px}h2{font-size:17px;margin:24px 0 11px}h3{font-size:16px;overflow-wrap:anywhere}
+#hero{margin-top:17px;padding:19px;color:white;border-radius:21px;background:linear-gradient(118deg,#103338,#115954);box-shadow:0 6px 18px #21443910}
+#hero .mut{color:#c1e6df;margin-bottom:6px}.stats,.team{display:grid;gap:8px;grid-template-columns:repeat(3,1fr)}.stats{margin-top:17px;border-top:1px solid #ffffff33;padding-top:13px}.stats b{font-size:25px;display:block;line-height:1.2}.stats span{font-size:13px;color:#d0e9e6}
+.team>div,article{background:#fff;border:1px solid #dfe7e9;border-radius:16px;padding:15px;min-width:0}
+.team b{font-size:14px;display:block;letter-spacing:-.3px}.team p{font-weight:600;margin:8px 0 2px}.team small{display:block}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#8d9ca4;margin-right:6px}.Codex{background:#0c8974}.Antigravity{background:#5364c8}.DeepSeek{background:#2888cd}
+article{margin-bottom:10px}.bar{background:#e6edee;border-radius:4px;overflow:hidden;height:5px;margin:12px 0}.bar i{background:#168976;height:100%;border-radius:4px}.label{align-items:baseline;gap:14px}.label b{font-size:13px;white-space:nowrap;color:#126c5e}.row{padding:5px 0;align-items:baseline;font-size:14px}.row span:last-child{text-align:right}.hot{color:#a44214}.cool{color:#0c7465}.row span:first-child{white-space:nowrap}
+summary{font-size:14px;cursor:pointer;padding:10px 0;color:#3d5963}
+#notice:not(:empty){padding:12px;margin:12px 0;background:#fff2db;border-radius:12px;color:#824513}footer{text-align:center;margin-top:20px}
+@media(max-width:460px){.team>div{padding:12px 8px}.team b{font-size:clamp(12px,3.4vw,14px)}.team .dot{display:block;margin:0 0 7px}.team p{font-size:13px}.team small{font-size:11px}main{padding-left:12px;padding-right:12px}}@media(max-width:345px){.team{grid-template-columns:1fr}.team>div{display:flex;align-items:center;justify-content:space-between}.team .dot{display:none}.team p{margin:0}}
+nav{display:flex;padding:4px;background:#e5ebed;border-radius:14px;margin:18px 0 12px;gap:2px}
+nav button{flex:1;padding:0 3px;border:0;border-radius:11px;color:#455e67;background:transparent;font-weight:600}
+nav button[aria-pressed=true]{background:#fff;color:#11645c;box-shadow:0 2px 6px #132f3612}
+select{color:#21494d;max-width:100%;min-width:0;font:inherit;font-size:14px;padding:9px;border:1px solid #d7e1df;border-radius:12px;background:white}
+select.grow{flex:1}.piece{padding:12px 0}.piece+.piece{border-top:1px solid #e5eced}.piece:last-child{padding-bottom:1px}.piece:first-child{padding-top:1px}
+.piece p,.rail p,.step p{font-size:14px;color:#435860;margin:5px 0;overflow-wrap:anywhere}.piece b,.step b{font-weight:620;overflow-wrap:anywhere}
+.badge{color:#176b60;background:#e6f4ee;border-radius:7px;padding:3px 6px;font-size:12px;white-space:nowrap;font-weight:500}
+.review,.blocked,.pending{background:#fff1d9;color:#8c510a}.active{color:#205bb1;background:#eef5ff}
+.more{padding:0;border:0;border-radius:0;min-height:36px;font-weight:600;background:transparent;text-align:left}
+.hint{margin:10px 0;color:#546872;font-size:13px}.rail{border-left:2px solid #dce8e5;margin:12px 0 5px 6px;padding-left:18px}
+.event,.step{position:relative;padding:0 0 18px;overflow-wrap:anywhere}.event:last-child,.step:last-child{padding-bottom:0}
+.event:before,.step:before{position:absolute;left:-25px;top:5px;content:"";border-radius:50%;width:9px;height:9px;border:2px solid white;background:#2c897b;box-shadow:0 0 0 1px #bdd6d1}
+.step[data-state=review]:before,.step[data-state=blocked]:before{background:#d58629}.step[data-state=todo]:before{background:#9baab2}
+.event .row{padding:2px 0;flex-wrap:wrap}.event small{display:block;margin:0 0 4px}.gap{font-size:12px;color:#637980;margin:0 0 15px}
+details summary{font-weight:600}.step summary{font-size:13px;padding:4px 0}.rail summary{overflow-wrap:anywhere}
+.next{font-weight:550;color:#126960!important}.report b{color:#136459}.report p{margin:4px 0 10px;font-size:14px;overflow-wrap:anywhere}.report p:last-child{margin:0}
+.label h2{margin:12px 0}.label>button{flex-shrink:0}.mini{font-size:13px;color:#536770;margin:6px 0 10px}
+</style></head>
+<body><main>
+<header><b><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="9" fill="#126960"/><path d="M6 22l9-16 9 16h-4l-5-9-5 9zm7 0 2-4 2 4z" fill="white"/></svg>Atlas</b><div class="label"><small id="clock">正在连接</small><button id="refresh">刷新</button></div></header>
+<div id="notice" role="status"></div>
+<nav aria-label="视图" id="nav"></nav>
+<section id="view"><div id="hero"><h1>正在读取工作概览…</h1><p>如果等待过久，请<a style="color:white;text-decoration:underline" href="/">重新连接</a>。</p></div></section>
+<footer>只读摘要 · 前台每 10 秒检查一次</footer>
+</main>
+<script type="application/json" id="initial">__INITIAL__</script>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id),view=$('view'),notice=$('notice'),clock=$('clock'),button=$('refresh');
+const agents=['Codex','Antigravity','DeepSeek'], states={blocked:'受阻',review:'待验收',active:'进行中',todo:'待办',unknown:'待核对',accepted:'已验收'};
+const signals={'Working':'有进行中记录','Needs attention':'有异常记录','Reply recorded':'已回复','Recent request':'收到请求','Outcome unclear':'结果待核对','Stopped':'已停止','No recent update':'暂无新动态'};
+let state=null,busy=false,offline=false,expanded=false;
+function el(tag,text,cls){const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x}
+function add(p,t,s,c){const x=el(t,s,c);p.appendChild(x);return x}
+const pad=x=>String(x).padStart(2,'0');
+function stamp(ms){if(!ms)return '暂无记录';const d=new Date(ms),today=new Date();return (d.toDateString()===today.toDateString()?'':(d.getMonth()+1)+'/'+d.getDate()+' ')+pad(d.getHours())+':'+pad(d.getMinutes())}
+function sum(p,key){return Object.values(p.Owners).reduce((n,row)=>n+(key?(row[key]||0):Object.values(row).reduce((a,b)=>a+b,0)),0)}
+function card(parent,p){
+ const x=add(parent,'article'),title=add(x,'div',undefined,'label'),n=sum(p),done=sum(p,'accepted');
+ add(title,'h3',p.Name);add(title,'b',done+' / '+n+' 已验收');
+ add(add(x,'div',undefined,'bar'),'i').style.width=(100*done/n)+'%';
+ for(const owner of Object.keys(p.Owners)){
+  const r=p.Owners[owner],open=Object.keys(states).filter(k=>k!=='accepted'&&r[k]);
+  if(n>done&&!open.length)continue;
+  const line=add(x,'div',undefined,'row'),label=add(line,'span');
+  add(label,'i',undefined,'dot '+owner);label.append(owner==='用户'?'我':owner);
+  add(line,'span',open.length?open.map(k=>r[k]+' '+states[k]).join(' · '):r.accepted+' 已验收',r.blocked?'hot':'');
+ }
+ if(p.Updated)add(x,'small','任务更新于 '+stamp(p.Updated));
+}
+let tab=0,projectKey='',period=7,kind='',limit=14;
+const opened=new Set(),tabs=['概览','协作','任务树','时间线'];
+const projectList=s=>Object.values(s.Projects).sort((a,b)=>b.Updated-a.Updated);
+const steps=p=>p.Steps||[];
+const openStep=t=>t.Status!=='accepted';
+const cleanTitle=t=>t.Title.replace(/^[A-Z][0-9]+(?:-[A-Z])?\s*·\s*/,'');
+function jump(parent,label,k){
+ const b=add(parent,'button',label,'more');
+ b.onclick=()=>switchTo(k);
+}
+function switchTo(k){
+ tab=k;limit=14;kind='';projectKey='';render(state);window.scrollTo(0,0)
+}
+function toggle(parent,key,title,initial=false){
+ const x=add(parent,'details');
+ x.open=opened.has(key)?!initial:initial;
+ add(x,'summary',title);
+ x.ontoggle=()=>{if(x.isConnected){if(x.open===initial)opened.delete(key);else opened.add(key)}};
+ return x
+}
+function piece(parent,t,label,text){
+ const x=add(parent,'div',undefined,'piece'),r=add(x,'div',undefined,'label');
+ add(r,'b',cleanTitle(t));add(r,'span',label,'badge '+t.Status);
+ if(text)add(x,'p',text);
+}
+function briefs(s){
+ const out=[];
+ for(const p of projectList(s)){
+  const team=new Set(steps(p).map(t=>t.Owner).filter(o=>agents.includes(o)));
+  if(team.size<2)continue;
+  for(const t of steps(p).slice().reverse()){
+   if(!t.Note||!team.has(t.Owner))continue;
+   if(t.Owner==='Codex'&&!/协作|分工|交接|时间线|复核|汇总|联调/.test(t.Title))continue;
+   out.push({...t,project:p.Name});
+  }
+ }
+ return out;
+}
+function highlights(notes){
+ const pick=[],seen=new Set();
+ for(const t of notes)if(!seen.has(t.Owner)){pick.push(t);seen.add(t.Owner)}
+ return pick.slice(0,3)
+}
+function showEntry(parent,e){
+ const x=add(parent,'div',undefined,'event');
+ add(x,'small',stamp(e.At)+(e.Project?' · '+e.Project:''));
+ const row=add(x,'div',undefined,'row');
+ add(row,'b',e.Who);add(row,'span',e.Kind,'badge '+(['调用受阻','接手未确认'].includes(e.Kind)?'blocked':''));
+ add(x,'p',e.Text);
+ if(e.Note)add(x,'p','当前记录 · '+e.Note,'next');
+}
+function flow(parent,events){
+ if(!events.length){add(parent,'p','这个范围内没有可核对的记录。','hint');return}
+ const box=add(parent,'article'),r=add(box,'div',undefined,'rail');
+ let last=0;
+ for(const e of events.slice(0,limit)){
+  if(last-e.At>1800000){
+   const m=Math.floor((last-e.At)/60000);
+   add(r,'div','相隔 '+(m>=1440?Math.floor(m/1440)+' 天':m>=60?Math.floor(m/60)+' 小时':m+' 分钟'),'gap');
+  }
+  showEntry(r,e);last=e.At;
+ }
+ if(events.length>limit){
+  const b=add(box,'button','展开更早的记录','more');b.onclick=()=>{limit+=14;render(state)};
+ }
+}
+function collaboration(parent,s){
+ const notes=briefs(s);
+ add(parent,'h2','大家讨论了什么');
+ const talks=s.Talks||[],detailed=talks.filter(e=>e.Kind!=='通信自检'&&!e.Text.startsWith('仅有调用'));
+ if(detailed.length){
+  const x=add(parent,'article'),e=detailed[0];
+  const r=add(x,'div',undefined,'label');add(r,'b',e.Who);add(r,'small',stamp(e.At));
+  add(x,'p',e.Text+' · '+e.Kind,'hint');
+ }
+ add(parent,'p','下方按共同项目汇总各方建议与处理结果。','hint');
+ for(const name of new Set(notes.map(t=>t.project))){
+  const box=add(parent,'article');add(box,'h3',name);
+  const items=notes.filter(t=>t.project===name);
+  for(const t of items.slice(0,6))piece(box,t,t.Owner+' · '+states[t.Status],t.Note);
+  if(items.length>6){
+   const m=toggle(box,'contrib'+name,'更多项目记录');
+   for(const t of items.slice(6))piece(m,t,t.Owner,t.Note)
+  }
+ }
+ if(!notes.length)add(parent,'p','暂无多人协作的项目摘要。','hint');
+ add(parent,'h2','交接记录');
+ add(parent,'p','箭头表示调用方向。上下文仅供参考，调用返回不代表对方已交付。','hint');
+ flow(parent,detailed);
+ const other=talks.filter(e=>!detailed.includes(e));
+ if(other.length)flow(toggle(parent,'other','通信自检与主题不明的调用 · '+other.length),other)
+}
+function choose(parent,list,value,fn,label){
+ const x=add(parent,'select');x.setAttribute('aria-label',label);
+ for(const [key,title] of list){const o=add(x,'option',title);o.value=key}
+ x.value=value;x.onchange=()=>{fn(x.value);limit=14;render(state)};return x
+}
+function scope(parent,s,timed){
+ if(!s.Projects[projectKey])projectKey='';
+ const box=add(parent,'div',undefined,'row');
+ const list=Object.entries(s.Projects).sort((a,b)=>b[1].Updated-a[1].Updated);
+ choose(box,[['','全部项目'],...list.map(([k,p])=>[k,p.Name])],projectKey,v=>projectKey=v,'选择项目').className='grow';
+ if(timed)choose(box,[[1,'24 小时'],[7,'7 天'],[30,'30 天']],period,v=>period=Number(v),'时间范围');
+ return projectKey?[s.Projects[projectKey]]:projectList(s);
+}
+function oneStep(parent,t){
+ const x=add(parent,'div',undefined,'step');x.dataset.state=t.Status;
+ const r=add(x,'div',undefined,'label');add(r,'b',t.Title);add(r,'span',states[t.Status],'badge '+t.Status);
+ add(x,'small',t.Owner);
+ if(t.Note)add(x,'p',t.Note);
+ if(t.Next)add(x,'p','下一步 · '+t.Next,'next');
+ for(const e of (t.History||[]).slice(0,2))add(x,'p',stamp(e.At)+' · '+e.Who+' · '+e.Text,'mini')
+}
+function tree(parent,s){
+ const ps=scope(parent,s,false);
+ add(parent,'p','按项目、阶段和登记顺序展开。各步骤可同时进行。','hint');
+ if(!ps.length)add(parent,'p',s.Partial?'存在待核对的记录。':'暂无已登记步骤。');
+ for(const p of ps){
+  const box=add(parent,'article');add(box,'h3',p.Name);
+  const all=steps(p),current=all.filter(openStep);
+  const primary=current.find(t=>t.Status==='blocked')||current.find(t=>t.Status==='active')||current[current.length-1];
+  add(box,'p',primary?states[primary.Status]+' · '+cleanTitle(primary):'已登记任务均已验收','next');
+  for(const group of new Set(all.map(t=>t.Group))){
+   const groupRows=all.filter(t=>t.Group===group),n=groupRows.filter(openStep).length;
+   const section=toggle(box,'group'+p.Name+'|'+group,group+' · '+(groupRows.length-n)+'/'+groupRows.length+' 已验收',n>0);
+   const rail=add(section,'div',undefined,'rail');
+   const past=groupRows.filter(t=>!openStep(t));
+   if(n&&past.length>2){
+    for(const t of groupRows.filter(openStep))oneStep(rail,t);
+    const m=toggle(section,'past'+p.Name+'|'+group,'回看已验收的 '+past.length+' 步');
+    const older=add(m,'div',undefined,'rail');for(const t of past)oneStep(older,t)
+   }else for(const t of groupRows)oneStep(rail,t)
+  }
+ }
+}
+function timeline(parent,s){
+ const ps=scope(parent,s,true);
+ const since=(s.Scanned||Date.now())-period*86400000;
+ const events=[],rows=[];
+ for(const p of ps){
+  for(const t of steps(p)){
+   rows.push(t);
+   for(const [i,e] of (t.History||[]).entries())events.push({...e,Project:p.Name,Text:cleanTitle(t)+' · '+e.Text,Type:'task',Note:i===0?t.Note:''});
+  }
+  for(const e of p.Log||[])events.push({...e,Project:p.Name+' · 关联会话',Type:'activity'});
+ }
+ if(!projectKey)for(const e of s.Talks||[])if(e.Kind!=='通信自检'&&!e.Text.startsWith('仅有调用'))events.push({...e,Type:'handoff'});
+ const within=events.filter(e=>e.At>=since).sort((a,b)=>b.At-a.At);
+ const changes=within.filter(e=>e.Type==='task');
+ const replies=within.filter(e=>e.Kind==='已有回复');
+ const reports=add(parent,'article',undefined,'report');
+ const todo=rows.filter(t=>t.Owner==='用户'&&openStep(t)),risk=rows.filter(t=>['blocked','unknown'].includes(t.Status));
+ const wait=rows.filter(t=>t.Status==='review'&&t.Owner!=='用户');
+ add(reports,'b','这段时间的进展');
+ add(reports,'p',changes.length?changes.length+' 次任务变更，最近一次是「'+changes[0].Text+'」。':replies.length?'关联会话有 '+replies.length+' 次回复，未记录正式任务状态变化。':within.length?'最近记录 · '+within[0].Who+' · '+within[0].Text:'暂无已记录的任务状态变化。');
+ add(reports,'b','目前仍需核实');
+ add(reports,'p',risk.length?risk.map(t=>cleanTitle(t)+' · '+(t.Note||states[t.Status])).join('。'):wait.length?wait.length+' 项待验收，包括「'+cleanTitle(wait[0])+'」。':'暂无已登记的阻塞或待验收项。');
+ add(reports,'b','等我处理');
+ add(reports,'p',todo.map(t=>t.Next||cleanTitle(t)).join('。')||'目前没有指派给你的事项。');
+ const heading=add(parent,'div',undefined,'label');
+ add(heading,'h2','最近的变化');
+ const filters=[['','全部记录'],['task','任务变更'],['activity','会话步骤']];
+ if(!projectKey)filters.push(['handoff','交接']);
+ if(projectKey&&kind==='handoff')kind='';
+ choose(heading,filters,kind,v=>kind=v,'事件类别');
+ add(parent,'p','最新在前。会话主题按关键词归纳，回复和文件操作不计作验收。','hint');
+ flow(parent,within.filter(e=>!kind||kind===e.Type));
+}
+function render(s){
+ const nav=$('nav');
+ if(!nav.childElementCount)tabs.forEach((name,k)=>{const b=add(nav,'button',name);b.onclick=()=>switchTo(k)});
+ Array.from(nav.children).forEach((b,k)=>b.setAttribute('aria-pressed',String(k===tab)));
+ if(!tab){overview(s);return}
+ const frag=document.createDocumentFragment();
+ [overview,collaboration,tree,timeline][tab](frag,s);
+ view.replaceChildren(frag);
+}
+function overview(s){
+ const frag=document.createDocumentFragment(),ps=Object.values(s.Projects);
+ const count=k=>ps.reduce((a,p)=>a+sum(p,k),0),total=count(),done=count('accepted'),blocked=count('blocked'),review=count('review');
+ const mine=ps.reduce((n,p)=>n+Object.entries(p.Owners['用户']||{}).reduce((v,[k,c])=>v+(k!=='accepted'?c:0),0),0);
+ const hero=add(frag,'section');hero.id='hero';
+ add(hero,'div','工作概览 · '+ps.length+' 个项目', 'mut');
+ add(hero,'h1',s.Partial?'部分记录待核对':mine?'我有 '+mine+' 项待处理':blocked?blocked+' 项任务受阻':review?review+' 项任务待验收':total===0?'暂无已登记的任务':total===done?'已登记任务均已验收':(total-done)+' 项任务尚未验收');
+ const stats=add(hero,'div',undefined,'stats');
+ for(const [label,n] of [['进行中',count('active')],['待验收',review],['已验收',s.Partial?'—':done+'/'+total]]){
+  const box=add(stats,'div');add(box,'b',n);add(box,'span',label);
+ }
+ const work=projectList(s),focus=work.flatMap(p=>steps(p)).filter(t=>t.Status==='active'||t.Status==='blocked'||t.Owner==='用户'&&t.Status!=='accepted');
+ if(focus.length){
+  const box=add(frag,'article');box.style.marginTop='12px';
+  for(const t of focus.slice(0,3))piece(box,t,t.Owner==='用户'?'等我确认':states[t.Status],t.Owner==='用户'?t.Next:t.Note);
+  jump(box,'查看全部步骤 →',2)
+ }
+ const notes=briefs(s);
+ if(notes.length){
+  const row=add(frag,'div',undefined,'label');add(row,'h2','协作梗概');jump(row,'看交接 →',1);
+  const box=add(frag,'article');
+  for(const t of highlights(notes))piece(box,t,t.Owner,t.Note);
+ }
+ add(frag,'h2','助手最近动态');
+ const grid=add(frag,'div',undefined,'team');
+ for(const agent of agents){
+  const x=add(grid,'div'),title=add(x,'b'),a=s.Agents[agent];
+  add(title,'i',undefined,'dot '+agent);title.append(agent);
+  add(x,'p',a?(signals[a.State]||'状态待核对'):'暂无动态',a&&a.State==='Needs attention'?'hot':'');
+  add(x,'small',a?stamp(a.At):'—');
+ }
+ const priority=p=>sum(p,'blocked')?0:sum(p,'review')?1:sum(p,'accepted')<sum(p)?2:3;
+ ps.sort((a,b)=>priority(a)-priority(b)||b.Updated-a.Updated);
+ const closed=ps.filter(p=>priority(p)===3);
+ if(ps.length>closed.length){add(frag,'h2','项目分工');ps.filter(p=>priority(p)!==3).forEach(p=>card(frag,p))}
+ if(closed.length){
+  const more=add(frag,'details');more.open=expanded;
+  add(more,'summary','已登记任务均已验收 · '+closed.length+' 个项目');
+  closed.forEach(p=>card(more,p));more.ontoggle=()=>{if(more.isConnected)expanded=more.open};
+ }
+ view.replaceChildren(frag);
+}
+function health(){
+ if(offline)return;
+ const lag=!state.Scanned||Date.now()-state.Scanned>45000;
+ notice.textContent=lag?'扫描延迟，显示上次记录。':state.Partial?'数据不完整，已隐藏待修项目。请在电脑端核对。':'';
+ clock.textContent=state.Scanned?'扫描于 '+stamp(state.Scanned):'等待扫描';
+}
+function apply(p){
+ if(p.Base){
+  if(!state||state.Version!==p.Base)throw Error();
+  p.Projects=Object.assign({},state.Projects,p.Projects);
+  if(!Array.isArray(p.Talks))p.Talks=state.Talks;
+  (p.Removed||[]).forEach(k=>delete p.Projects[k]);
+ }
+ if(!state||p.Version!==state.Version)render(p);
+ state=p;offline=false;health();
+}
+function fail(){
+ offline=true;clock.textContent='连接中断';
+ notice.textContent=state?'刷新失败，保留上次结果。':'暂时无法读取看板，请稍后重试。';
+ if(!state)view.replaceChildren(el('a','重新连接 Atlas'));if(!state)view.firstChild.href='/';
+}
+async function update(){
+ if(busy||document.hidden)return;
+ busy=true;button.disabled=true;button.textContent='刷新中';
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),8500);
+ try{
+  const res=await fetch('/changes',{signal:ctrl.signal,cache:'no-store',headers:state?{'X-Atlas-Base':state.Version}:{}});
+  if(res.status===204&&state){state.Scanned=Number(res.headers.get('X-Atlas-Scanned'));offline=false;health()}
+  else if(res.status===403){state=null;fail();notice.textContent='设备授权需要确认，请重新连接。'}
+  else if(res.ok)apply(await res.json());else fail();
+ }catch(e){fail()}finally{clearTimeout(timer);busy=false;button.disabled=false;button.textContent='刷新'}
+}
+button.onclick=update;
+try{apply(JSON.parse($('initial').textContent))}catch(e){fail();update()}
+$('initial').remove();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)update()});
+window.addEventListener('pageshow',e=>{if(e.persisted)update()});
+setInterval(update,10000);
+})();
+</script></body></html>

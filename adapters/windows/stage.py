@@ -33,13 +33,16 @@ def files(home, local, parts):
     if 'atlas' in parts:
         for name in ('atlas.py','history.py','start.py','monitor.py','mobile_access.py',
                      'board.py','board.js','board.css','test_board.py','board_test.cjs',
-                     'autotrack.py','test_tracking.py',
+                     'autotrack.py','test_tracking.py','task_events.py','test_task_events.py','test_mobile_access.py',
+                     'Pair Tablet.cmd','Unpair Tablet.cmd','Pair Shadowrocket.cmd','Unpair Shadowrocket.cmd',
+                     'Pair iPad Shadowrocket.cmd','Unpair iPad Shadowrocket.cmd',
                      'deepseek.cjs','index.html','language.js','localize.js','insights.js',
                      'Start Atlas.cmd','Stop Atlas.cmd','Mobile Atlas.cmd','Enable Mobile.cmd','Disable Mobile.cmd'):
             add('atlas/'+name,atlas)
         add('skills/atlas-status/SKILL.md',home/'.codex/skills/atlas-status')
     if 'mobile' in parts:
-        for name in ('main.go','main_test.go','page.go','browser_test.cjs','go.sum','go.mod'):
+        for name in ('main.go','main_test.go','page.go','compact.go','compact.html','compact_test.go',
+                     'timeline.go','timeline_test.go','browser_test.cjs','go.sum','go.mod'):
             add('atlas/mobile/'+name,atlas/'mobile')
     return entries
 

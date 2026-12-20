@@ -79,11 +79,11 @@ function boardShortcut(){
  ${repair||`<span class="row"><span>Accepted</span><b>${boardCount(all,'accepted')} / ${all.length}</b><span>Blocked</span><b>${boardCount(all,'blocked')}</b> →</span>`}</button>`
 }
 function resetBoard(){boardProject=boardOwner=boardState='';render()}
-function boardRow(t,id){
+function boardRow(t,id,num){
  const value=(label,v)=>v&&v!=='—'&&v!=='-'?`<div><dt>${label}</dt><dd translate="no">${esc(v)}</dd></div>`:''
  return `<details class="boardRow" data-key="${esc(id)}" ${expandedTasks.has(id)?'open':''}>
  <summary><span class="boardDot ${t.status}"></span><span class="boardTitle"><b translate="no">${esc(t.title)}</b>
- <small class="row"><i style="background:${col(t.owner)||'#97a3b2'}"></i><span>${ownerLabel(t.owner)}</span></small></span>
+  <small class="row">${num?'<span>#'+num+'</span>':''}<i style="background:${col(t.owner)||'#97a3b2'}"></i><span>${ownerLabel(t.owner)}</span></small></span>
  <span class="boardBadge ${t.status}">${boardStates[t.status]}</span><span class="boardArrow">⌄</span></summary>
  <dl>${t.incomplete?'<dt class="boardMissing">Missing evidence or result</dt>':''}${value('Evidence',t.evidence)}${value('Result or blocker',t.result)}${value('Next step',t.action)}</dl></details>`
 }
@@ -146,10 +146,11 @@ function boardView(){
   ${!issues.length&&p.tasks.length?`<div class="boardBar">${['accepted','active','review','blocked','todo'].map(k=>`<i class="${k}" style="width:${100*boardCount(p.tasks,k)/p.tasks.length}%"></i>`).join('')}</div>`:''}
   <small><span translate="no">${esc(p.id)}</span> · <span>${p.updated?'Updated':'Latest activity'}</span> <time>${fmt(p.updated||p.latest,true)}</time></small></div>`
   if(issues.length)html+=`<div class="boardRepair"><strong>Check STATE.md</strong>${issues.map(repairLine).join('')}</div>`
+  if(model.timeline && rows.length && !issues.length)html+=taskTrail(p,rows,model)
   html+=activityView(p,activity)
   for(const milestone of new Set(rows.map(t=>t.milestone))){
    html+=`<h3 ${milestone?'translate="no"':''}>${esc(milestone||'Other tasks')}</h3>`
-   for(const t of rows.filter(t=>t.milestone===milestone))html+=boardRow(t,JSON.stringify([p.id,milestone,t.title]))
+   for(const t of rows.filter(t=>t.milestone===milestone))html+=boardRow(t,JSON.stringify([p.id,milestone,t.title]),model.timeline&&!issues.length?p.tasks.indexOf(t)+1:0)
   }
   html+='</article>'
  }
@@ -163,3 +164,48 @@ function boardView(){
  return html+'</details></section>'
 }
 let boardFoldersOpen=false
+
+Object.assign(labels,{
+ 'Task timeline':'任务时间线','Owner changes':'负责人变化','Latest 7 days':'近 7 天','Latest 30 days':'近 30 天',
+ 'State changes':'状态变化','Show more changes':'更多变化','Show fewer':'收起',
+ 'Waiting for review':'当前待验收','Current blockers':'当前阻塞','User action':'当前用户待办',
+ 'Observed changes only. Assignment does not confirm acceptance.':'仅记录观测到的变化，分配不代表接手。',
+ 'No changes observed in this period.':'本期暂无变化，首次发现只建立基线。',
+ 'Timeline paused. Check board sources.':'时间线暂停，请检查任务来源。',
+ 'Times reflect scans. Up to 12 changes per current task.':'时间为扫描时间，每项现有任务最多保留 12 条变化。',
+ 'Current task filters apply.':'按当前任务筛选。','All changes':'全部变化'
+})
+let trailDays=7,trailOwners=false
+const trailExpanded=new Set()
+function taskTrail(p,rows,model){
+ if(model.timeline!=='ready')return '<p class="notice">Timeline paused. Check board sources.</p>'
+ const items=[]
+ for(const r of rows){
+  for(const x of (r.changes||[])){
+   if(!Array.isArray(x)||x.length!==5)continue
+   const [at,a,s,b,t]=x
+   if(!Number.isSafeInteger(at)||at>model.scanned||at<model.scanned-86400000*trailDays||
+     !boardOwners.includes(a)||!boardOwners.includes(b)||!a||!b||
+     !Object.hasOwn(boardStates,s)||!Object.hasOwn(boardStates,t)||(trailOwners&&a===b))continue
+   items.push({at,a,s,b,t,n:p.tasks.indexOf(r)+1})
+  }
+ }
+ items.sort((a,b)=>b.at-a.at||a.n-b.n)
+ const expanded=trailExpanded.has(p.id)
+ const stats=[['Waiting for review',boardCount(rows,'review')],['Current blockers',boardCount(rows,'blocked')],
+  ['User action',rows.filter(r=>r.owner==='用户'&&r.status!=='accepted').length]]
+ const line=({at,a,s,b,t,n})=>`<div class="taskChange">
+  <time>${fmt(at,true)}</time><b>#${n}</b>
+  <div><span>${a===b?'State changes':'Owner changes'}</span> · <span>${esc(ownerLabel(a))}</span>
+  <span>${boardStates[s]}</span> → <strong><span>${esc(ownerLabel(b))}</span> <span>${boardStates[t]}</span></strong></div></div>`
+ return `<section class="taskTrail">
+  <div class="spread wrap"><strong>Task timeline</strong><small>Current task filters apply.</small></div>
+  <div class="trailStats">${stats.map(([k,n])=>`<div><b>${n}</b> <span>${k}</span></div>`).join('')}</div>
+  <div class="trailControls">${[7,30].map(d=>`<button aria-pressed="${d===trailDays}" onclick="trailDays=${d};render()">Latest ${d} days</button>`).join('')}
+   <button aria-pressed="${trailOwners}" onclick="trailOwners=!trailOwners;render()">Owner changes</button></div>
+  ${items.length?items.slice(0,expanded?items.length:4).map(line).join(''):'<p>No changes observed in this period.</p>'}
+  ${items.length>4?`<button onclick="trailExpanded.${expanded?'delete':'add'}(${attr(p.id)});render()">${expanded?'Show fewer':'Show more changes'}</button>`:''}
+  <small>Observed changes only. Assignment does not confirm acceptance.</small>
+  <small>Times reflect scans. Up to 12 changes per current task.</small>
+ </section>`
+}

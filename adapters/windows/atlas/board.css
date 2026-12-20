@@ -77,3 +77,15 @@
 .boardSignal .signalTop time{font-size:12px;color:var(--mut);margin-right:auto}
 .boardCard details[data-track] summary{padding:11px 20px;cursor:pointer;color:var(--green)}
 @media(max-width:630px){.boardSignal{padding:12px}.boardSignal .signalTop .boardBadge{max-width:100%}}
+
+.taskTrail{margin:12px 18px 16px;padding:14px 16px;border-radius:12px;background:rgba(30,145,125,.055);border:1px solid rgba(30,145,125,.19);overflow-wrap:anywhere}
+.taskTrail small{display:block;color:var(--mut);font-size:12px;margin:4px 0}
+.trailStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:11px 0;font-size:12px}
+.trailStats b{display:block;color:var(--green);font-size:20px}
+.trailControls{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:7px}
+.taskTrail button{font-size:12px;padding:7px 10px;border:1px solid rgba(30,145,125,.3);border-radius:12px;color:var(--green)}
+.taskTrail button[aria-pressed=true]{background:#156654;color:white}
+.taskChange{font-size:13px;border-top:1px solid rgba(30,145,125,.15);padding:9px 0;display:grid;grid-template-columns:auto auto 1fr;gap:8px;align-items:baseline}
+.taskChange time{font-size:12px;color:var(--mut)}
+.taskChange strong{color:var(--green)}
+@media(max-width:630px){.taskTrail{margin:10px;padding:11px}.taskChange{grid-template-columns:1fr auto;gap:4px}.taskChange div{grid-column:1/-1}}

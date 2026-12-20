@@ -11,22 +11,66 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"tailscale.com/ipn/ipnstate"
 	"tailscale.com/tsnet"
 )
+
+// Override at build time to preserve the host name of an existing node.
+var nodeName = "atlas-work"
 
 type connection struct {
 	State, Login, Address, Name string
 	Paired                      bool
 	PID                         int
+	Candidates                  []iosCandidate
 }
 type binding struct{ Phone, Code string }
+
+// Local invitation helper only. A display name never grants access.
+type iosCandidate struct{ Name, ID string }
+
+var shadowSlots = [...]string{"shadowrocket.json", "shadowrocket-ipad.json"}
+
+func candidates(st *ipnstate.Status, primary, tablet string, occupied ...string) []iosCandidate {
+	var c []iosCandidate
+	if st.Self == nil || st.Self.UserID == 0 || primary == "" {
+		return c
+	}
+	for _, peer := range st.Peer {
+		if peer == nil || peer.UserID != st.Self.UserID || peer.ID == "" ||
+			!strings.EqualFold(peer.OS, "ios") || (peer.Tags != nil && peer.Tags.Len() > 0) {
+			continue
+		}
+		id := fmt.Sprintf("%d/%s", peer.UserID, peer.ID)
+		if id == primary || id == tablet || slices.Contains(occupied, id) {
+			continue
+		}
+		name, _, _ := strings.Cut(peer.DNSName, ".")
+		if name != "" {
+			c = append(c, iosCandidate{name, id})
+		}
+	}
+	slices.SortFunc(c, func(a, b iosCandidate) int { return strings.Compare(a.ID, b.ID) })
+	return c
+}
+
+// A local invitation is tied to the original phone. Never change pair.json
+// when pairing a tablet. Replacing the primary invalidates its extra slot.
+type tabletBinding struct {
+	Primary, Device, Code string
+	Expires               int64
+	Target                string `json:",omitempty"` // only for a pending Shadowrocket invite
+}
 type dashboard struct {
+	versions versionCache
 	dir      string
 	identify func(*http.Request) string
 	mu       sync.Mutex
@@ -108,11 +152,41 @@ func (d *dashboard) paired(w http.ResponseWriter, r *http.Request, phone string)
 		http.Error(w, "无法确认设备身份，请检查 Tailscale 已连接并使用相同账号。", 403)
 		return false
 	}
-	if b.Phone != "" {
-		if phone != b.Phone {
-			http.Error(w, "此看板已绑定其他设备，请使用已配对的手机。", 403)
+	secondary := b.Phone != "" && phone != b.Phone
+	shadow := ""
+	var extra tabletBinding
+	paired := b.Phone != ""
+	code := b.Code
+	if secondary {
+		p = filepath.Join(d.dir, "tablet.json")
+		tabOK := read(p, &extra) == nil && extra.Primary == b.Phone
+		if !tabOK || extra.Device != phone {
+			for _, slot := range shadowSlots {
+				var alt tabletBinding
+				path := filepath.Join(d.dir, slot)
+				if read(path, &alt) == nil && alt.Primary == b.Phone &&
+					(alt.Device == phone || (alt.Device == "" && alt.Target == phone)) {
+					p, extra, shadow = path, alt, slot
+					break
+				}
+			}
+			if shadow == "" && (!tabOK || extra.Device != "") {
+				http.Error(w, "此设备尚未获准查看看板。请在电脑上检查 Atlas 设备配对状态。", 403)
+				return false
+			}
+		}
+		paired = extra.Device == phone
+		code = extra.Code
+		if !paired && (time.Now().Unix() >= extra.Expires || len(code) != 10) {
+			if shadow != "" {
+				http.Error(w, "Shadowrocket 配对码已过期，请在电脑上重新生成。", 403)
+				return false
+			}
+			http.Error(w, "平板配对码已过期，请在电脑上运行 Pair Tablet.cmd 后重试。", 403)
 			return false
 		}
+	}
+	if paired {
 		if r.Method != "GET" {
 			showDashboard(w)
 			return false
@@ -127,11 +201,15 @@ func (d *dashboard) paired(w http.ResponseWriter, r *http.Request, phone string)
 		}
 		d.next = time.Now().Add(3 * time.Second)
 		r.Body = http.MaxBytesReader(w, r.Body, 512)
-		if r.ParseForm() != nil || len(b.Code) != 10 || r.PostForm.Get("code") != b.Code {
+		if r.ParseForm() != nil || len(code) != 10 || len(r.PostForm["code"]) != 1 || r.PostForm.Get("code") != code {
 			http.Error(w, "配对码不正确，请返回并稍后重试。", 403)
 			return false
 		}
-		if save(p, binding{Phone: phone}) != nil {
+		var result any = binding{Phone: phone}
+		if secondary {
+			result = tabletBinding{Primary: b.Phone, Device: phone}
+		}
+		if save(p, result) != nil {
 			http.Error(w, "配对状态保存失败，请稍后再试。", 503)
 			return false
 		}
@@ -145,7 +223,17 @@ func (d *dashboard) paired(w http.ResponseWriter, r *http.Request, phone string)
 	// A no-referrer form can send Origin: null, even when posting to itself.
 	w.Header().Set("Referrer-Policy", "same-origin")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	io.WriteString(w, pairPage)
+	page := pairPage
+	if shadow != "" {
+		model := "iPhone"
+		if shadow == "shadowrocket-ipad.json" {
+			model = "iPad"
+		}
+		page = strings.NewReplacer("手机配对", "Shadowrocket 配对", "配对这部手机", "配对 "+model+" 上的 Shadowrocket", "只有这台 Tailscale 设备能查看实时看板。", "原有配对仍可查看看板。", "自己的手机", "自己的 "+model).Replace(pairPage)
+	} else if secondary {
+		page = strings.NewReplacer("手机配对", "平板配对", "配对这部手机", "配对这台平板", "只有这台 Tailscale 设备能查看实时看板。", "这台平板和原手机均可查看实时看板。", "自己的手机", "自己的平板").Replace(pairPage)
+	}
+	sendBody(w, r, []byte(page))
 	return false
 }
 
@@ -164,7 +252,7 @@ func (d *dashboard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
-	if !(r.Method == "GET" && (r.RequestURI == "/" || r.RequestURI == "/history") || r.Method == "POST" && r.RequestURI == "/pair") {
+	if !(r.Method == "GET" && (r.RequestURI == "/" || r.RequestURI == "/changes") || r.Method == "POST" && r.RequestURI == "/pair") {
 		http.Error(w, "此地址无法打开，请返回 Atlas 首页。", 404)
 		return
 	}
@@ -177,17 +265,7 @@ func (d *dashboard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !d.paired(w, r, d.identify(r)) {
 		return
 	}
-	data, err := fetch(r.Context(), d.dir, r.URL.Path)
-	if err != nil {
-		http.Error(w, "Atlas 暂时离线，请稍后刷新。", 503)
-		return
-	}
-	mime := "text/html"
-	if r.URL.Path == "/history" {
-		mime = "application/json"
-	}
-	h.Set("Content-Type", mime+"; charset=utf-8")
-	w.Write(data)
+	d.compact(w, r)
 }
 func main() {
 	dir, err := os.Executable()
@@ -203,7 +281,7 @@ func main() {
 	state := connection{State: "Starting", PID: os.Getpid()}
 	save(status, state)
 	defer func() { save(status, connection{State: "Stopped"}) }()
-	srv := &tsnet.Server{Hostname: "atlas-work", Dir: filepath.Join(dir, "node"), UserLogf: func(string, ...any) {}}
+	srv := &tsnet.Server{Hostname: nodeName, Dir: filepath.Join(dir, "node"), UserLogf: func(string, ...any) {}}
 	defer srv.Close()
 	ln, err := srv.Listen("tcp", ":80")
 	if err != nil {
@@ -267,7 +345,20 @@ func main() {
 		}
 		var b binding
 		now.Paired = read(pair, &b) == nil && b.Phone != ""
-		if now != state && save(status, now) == nil {
+		if now.Paired && now.State == "Running" {
+			var tab tabletBinding
+			if read(filepath.Join(dir, "tablet.json"), &tab) == nil && tab.Primary == b.Phone && tab.Device != "" {
+				var occupied []string
+				for _, slot := range shadowSlots {
+					var alt tabletBinding
+					if read(filepath.Join(dir, slot), &alt) == nil && alt.Primary == b.Phone && alt.Device != "" {
+						occupied = append(occupied, alt.Device)
+					}
+				}
+				now.Candidates = candidates(st, b.Phone, tab.Device, occupied...)
+			}
+		}
+		if !reflect.DeepEqual(now, state) && save(status, now) == nil {
 			state = now
 		}
 		select {
