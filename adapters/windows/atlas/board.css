@@ -89,3 +89,46 @@
 .taskChange time{font-size:12px;color:var(--mut)}
 .taskChange strong{color:var(--green)}
 @media(max-width:630px){.taskTrail{margin:10px;padding:11px}.taskChange{grid-template-columns:1fr auto;gap:4px}.taskChange div{grid-column:1/-1}}
+
+.follow,.followFields,.followDestination,.followTarget{overflow-wrap:anywhere;min-width:0}
+.follow .grid,.follow .panel{align-items:start;align-content:start}
+.follow .panel{min-width:0;grid-template-columns:minmax(0,1fr)}
+.followTabs{display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px}
+.followTabs button{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:15px 18px;font-size:15px;font-weight:600}
+.followTabs button:hover,.followTabs button[aria-pressed=true]{border-color:#46a48b;background:#f1faf6;color:#115c4b}
+.followTabs button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #46a48b}
+.followTabs .tag{font-size:20px;padding:2px 10px;min-width:38px;justify-content:center}
+.followCard{margin:0 20px;border-top:1px solid var(--line);padding:14px 0 15px}
+.followTitle{font-size:16px;font-weight:600;display:block;max-width:100%;margin:7px 0 5px;overflow-wrap:anywhere}
+.followTitle:hover{text-decoration:underline}
+.followLine{color:#374658;font-size:13px;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.followLine b{color:#657285;font-size:12px;font-weight:500;margin-right:6px}
+.followControls{margin-top:10px;gap:6px 15px}
+.followControls>small{margin-left:auto}
+.follow .action,.followTarget .action{white-space:normal;overflow-wrap:anywhere}
+.followTarget:empty{display:none}
+.followTarget .dtCopy{border:1px solid var(--line);border-radius:6px;padding:4px 6px;color:var(--green)}
+.followTarget .dtHint input{border:1px solid var(--line);max-width:100%;padding:5px}
+.followMore{margin:0 20px 14px}
+.followActivity summary{cursor:pointer;font-weight:600;padding:8px 0}
+.detail .followFields{font-size:14px}
+.detail .followFields dt{color:var(--mut);font-size:13px}
+.detail .followFields dd{margin:3px 0 13px;white-space:pre-wrap}
+.followFields .boardMissing{color:#a53224}
+.followDestination{margin-bottom:14px;gap:8px 14px}
+.boardRow .followDestination{padding:0 38px}
+.ideaNote{flex-basis:100%;font-size:12px;color:var(--mut)}
+.ideaList .ideaNote{padding:12px 20px;background:#fafbfc;border-top:1px solid var(--line)}
+.ideaToggle[aria-pressed=true]{color:var(--green);border-color:#a8d6c5;background:#f1faf6}
+.ideaRemove{color:var(--mut);font-weight:500}
+@media(max-width:1080px){
+ .followTabs button{padding:13px 11px;font-size:14px}
+ .followTabs{gap:8px}
+}
+@media(max-width:760px){
+ .followTabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .followTabs button{padding:10px;font-size:13px}
+ .followTabs .tag{font-size:16px;padding:2px 6px;min-width:28px}
+ .followCard{margin-inline:14px}
+ .boardRow .followDestination{padding:0 22px 0 28px}
+}

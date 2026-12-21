@@ -10,6 +10,10 @@ import (
 // The input types are deliberately separate from the wire format.
 type localTask struct {
 	Owner, Status, Milestone, Title, Action, Result string
+	Evidence                                        string
+	FollowKind                                      *string
+	FollowMissing                                   bool
+	FollowAlias                                     string // only to suppress accidental mentions in local source text
 	Incomplete                                      bool
 	Changes                                         []json.RawMessage
 }
@@ -31,6 +35,8 @@ type indexed struct {
 }
 type step struct {
 	Group, Title, Owner, Status, Note, Next string
+	Follow, Proof                           string
+	Missing                                 bool
 	History                                 []entry
 }
 type entry struct {
@@ -42,7 +48,7 @@ var unsafeText = regexp.MustCompile("(?i)redacted|https?:|www[.]|[\\\\/<>@=]|[A-
 
 func caption(raw, fallback string, limit int) string {
 	v := strings.TrimSpace(raw)
-	if v == "" || v == "—" || v == "-" || strings.ContainsAny(v, "\r\n\t") || unsafeText.MatchString(v) {
+	if v == "" || v == "—" || v == "-" || strings.ContainsAny(v, "\r\n\t【】／＼") || unsafeText.MatchString(v) {
 		return fallback
 	}
 	r := []rune(v)
@@ -56,17 +62,80 @@ func ownerOK(s string) bool { return agent(s) || s == "用户" || s == "待分�
 
 var statusLabel = map[string]string{"accepted": "已验收", "active": "进行中", "blocked": "受阻", "review": "待验收", "todo": "待办"}
 
+func recorded(v string) bool {
+	switch strings.TrimSpace(v) {
+	case "", "-", "—", "待补", "待查", "无", "N/A":
+		return false
+	}
+	return true
+}
+
+// Evidence may itself be a path or contain a private session name. Emit only
+// a fixed category and presence, never any part of the source.
+func proofSummary(raw string) string {
+	if !recorded(raw) {
+		return "未登记依据"
+	}
+	for _, label := range []string{"截图", "报告", "样稿", "测试记录", "清单", "日志"} {
+		if strings.Contains(raw, label) {
+			return "已登记" + label
+		}
+	}
+	return "已登记依据"
+}
+
+func follow(t localTask, owner, status string, missing bool) string {
+	if status == "accepted" {
+		return ""
+	}
+	// An explicitly empty classification must not be reinterpreted locally.
+	if t.FollowKind != nil {
+		switch *t.FollowKind {
+		case "accept":
+			if missing {
+				return "check"
+			}
+			return "accept"
+		case "decision", "blocked", "check", "":
+			return *t.FollowKind
+		default:
+			return "check"
+		}
+	}
+	if owner == "用户" {
+		if status == "review" {
+			if missing {
+				return "check"
+			}
+			return "accept"
+		}
+		return "decision"
+	}
+	switch status {
+	case "blocked":
+		return "blocked"
+	case "review":
+		return "check"
+	}
+	return ""
+}
+
 func makeStep(t localTask, owner, status string) step {
 	s := step{Owner: owner, Status: status, Group: caption(t.Milestone, "项目步骤", 36), Title: "未命名步骤"}
+	s.Missing = t.FollowMissing || t.Incomplete || !recorded(t.Evidence) || !recorded(t.Result)
+	s.Follow = follow(t, owner, status, s.Missing)
 	// Named, manually maintained board rows only. Never include evidence paths.
 	if t.Milestone != "" {
 		s.Title = caption(t.Title, "任务摘要已隐藏", 52)
-		s.Note = caption(t.Result, "", 78)
+		s.Proof = proofSummary(t.Evidence)
+		if recorded(t.Result) {
+			s.Note = caption(t.Result, "结果请在电脑端查看", 78)
+		}
 		if status != "accepted" {
 			s.Next = caption(t.Action, "", 60)
 		}
 	}
-	if t.Incomplete {
+	if t.Incomplete && s.Note == "" {
 		s.Note = "缺少验收依据或结果"
 	}
 	for _, raw := range t.Changes {

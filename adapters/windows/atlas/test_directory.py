@@ -70,12 +70,18 @@ class DirectoryTests(unittest.TestCase):
         self.enterContext(patch.object(directory,'LOCAL_DEVICE','工作端'))
         self.assertEqual(list(setup()),[0])
         ticket=directory.response([])['actions'][0]
+        sid='C:'+uid
+        self.assertEqual(directory.response([],[sid]),dict(alias='DemoAlias',ticket=ticket))
+        for args in [[sid,sid],['DemoAlias'],[uid],['D:'+uid],[sid+' '],[sid[:-1]+'d']]:
+            self.assertEqual(directory.response([],args),{})
+        self.assertEqual(directory.response([ticket],[sid]),{})
         self.assertNotIn(uid,json.dumps(directory.response([])))
         self.assertEqual(directory.response([ticket]),{'id':uid})
         for args in [[ticket,ticket],['bad'],[ticket+'0']]:
             self.assertEqual(directory.response(args),{})
         setup(rows=[dict(row,id=uid[:-1]+'d')])
         self.assertFalse(directory.response([ticket]))
+        self.assertFalse(directory.response([],[sid]))
         for bad in [dict(device='个人端'),dict(status='review'),dict(status='offline'),dict(schema=True),
                     dict(verified_at=self.now),dict(verified_at=when(self.now-36*3600)),
                     dict(verified_at=when(self.now+500)),dict(rows=[]),dict(rows=[row,row]),
@@ -86,10 +92,12 @@ class DirectoryTests(unittest.TestCase):
                     dict(rows=[dict(row,url='extra')]),dict(extra=True)]:
             self.assertFalse(setup(**bad))
             self.assertFalse(directory.response([ticket]))
+            self.assertFalse(directory.response([],[sid]))
         setup()
         for rows in [self.rows,[self.rows[1]],[dict(self.rows[0],offline=True)]]:
             self.write(rows=rows)
             self.assertFalse(directory.response([])['actions'])
+            self.assertFalse(directory.response([],[sid]))
         self.write(rows=self.rows[:1])
         link.write_bytes(b'{"schema":1,"schema":1}')
         self.assertFalse(directory.response([ticket]))
@@ -136,6 +144,27 @@ class DirectoryTests(unittest.TestCase):
         self.assertIn(b'DemoAlias',body)
         self.assertIn('no-store',headers['Cache-Control'])
         self.assertNotIn('Access-Control-Allow-Origin',headers)
+        self.write(rows=self.rows[:1])
+        self.enterContext(patch.object(directory,'LOCAL_DEVICE','工作端'))
+        uid='12345678-1234-4234-9234-123456789abc'
+        stamp=time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(self.now))
+        directory.LINKS.write_text(json.dumps(dict(schema=1,status='ok',device='工作端',
+            verified_at=stamp,rows=[dict(alias='DemoAlias',id=uid)])),'utf8')
+        query={**local,'X-Atlas-Session':'C:'+uid}
+        self.assertEqual(get('directory-data',{**query,'User-Agent':'iPhone'})[0],404)
+        self.assertEqual(get('directory-data',{**query,'Sec-Fetch-Site':'cross-site'})[0],404)
+        status,body,headers=get('directory-data',query)
+        self.assertEqual(status,200)
+        self.assertIn('no-store',headers['Cache-Control'])
+        self.assertNotIn(uid.encode(),body)
+        item=json.loads(body)
+        self.assertEqual(set(item),{'alias','ticket'})
+        self.assertEqual(item['alias'],'DemoAlias')
+        opening={**local,'X-Atlas-Open':item['ticket']}
+        self.assertEqual(json.loads(get('directory-data',opening)[1]),dict(id=uid))
+        self.write(status='review')
+        self.assertEqual(json.loads(get('directory-data',opening)[1]),{})
+        self.assertEqual(json.loads(get('directory-data',query)[1]),{})
 
 if __name__=='__main__':
     unittest.main()

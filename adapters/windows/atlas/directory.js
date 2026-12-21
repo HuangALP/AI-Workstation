@@ -67,7 +67,13 @@ const copyGlyph='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" str
     return '<div class="dtName">'+button+'<button type="button" class="dtCopy" title="'+copy+'" aria-label="'+copy+' · '+name+'">'+copyGlyph+'</button></div><div class="dtHint" role="status"></div>'
   }
   let opening=false
-  function bindActions(node,r){
+  async function directoryRequest(extra={}){
+    const res=await fetch('directory-data',{mode:'same-origin',headers:{'X-Atlas-Directory':'desktop',...extra},
+      cache:'no-store',redirect:'error',signal:AbortSignal.timeout(3500)})
+    if(!res.ok)throw Error()
+    return res.json()
+  }
+  function bindActions(node,r,active=()=>current()&&!disconnected){
     const copy=node.querySelector('.dtCopy'),open=node.querySelector('.dtOpen'),hint=node.querySelector('.dtHint')
     copy.onclick=async e=>{
       e.stopPropagation()
@@ -94,14 +100,13 @@ const copyGlyph='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" str
     }
     if(open)open.onclick=async e=>{
       e.stopPropagation()
-      if(opening||!e.isTrusted||!current()||!node.isConnected)return
+      if(opening||!e.isTrusted||!active()||!open.isConnected)return
       opening=true
       try{
-        const res=await fetch('directory-data',{mode:'same-origin',headers:{'X-Atlas-Directory':'desktop','X-Atlas-Open':r.ticket},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(3500)})
-        if(!res.ok)throw Error()
-        const {id}=await res.json()
+        const {id}=await directoryRequest({'X-Atlas-Open':r.ticket})
         if(typeof id!=='string'||id.length!==36||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))throw Error()
-        if(!current()||!node.isConnected||document.hidden||disconnected||!r.ticket)return
+        if(r.sid&&r.sid!=='C:'+id)throw Error()
+        if(!active()||!open.isConnected||document.hidden||!r.ticket)return
         location.assign('codex://threads/'+id)
       }catch{
         r.ticket=null
@@ -109,6 +114,61 @@ const copyGlyph='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" str
         text.textContent=r.alias;open.replaceWith(text)
         hint.textContent=tr('链接待核，请复制简称','Unverified link. Copy the alias.')
       }finally{opening=false}
+    }
+  }
+
+  // Coalesce task contacts into one directory read per render. A session detail
+  // asks about just one local ID in a header, never in a URL or persistent cache.
+  const pending=new Map()
+  function lookup(sid){
+    if(!pending.has(sid)){
+      const headers=sid?{'X-Atlas-Session':sid}:{}
+      pending.set(sid,directoryRequest(headers).finally(()=>pending.delete(sid)))
+    }
+    return pending.get(sid)
+  }
+  window.atlasFollow=async (host,target={})=>{
+    if(!host?.isConnected)return
+    const {sid,alias}=target
+    const node=document.createElement('div')
+    node.className='mut small'
+    node.translate=false
+    host.replaceChildren(node)
+    node.textContent=tr('正在核实…','Checking…')
+    try{
+      if(!!alias===!!sid)throw Error()
+      let name,ticket
+      if(sid){
+        if(typeof sid!=='string'||sid.length!==38||!/^C:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(sid))throw Error()
+        if(!pending.has(sid)&&pending.size>=5){
+          const retry=document.createElement('button')
+          retry.type='button';retry.className='action'
+          retry.textContent=tr('核实本机会话','Check local session')
+          retry.onclick=e=>{e.stopPropagation();window.atlasFollow(host,{sid})}
+          node.replaceChildren(retry)
+          return
+        }
+        const item=await lookup(sid)
+        name=item.alias;ticket=item.ticket
+        if(typeof name!=='string'||!name||!ticket)throw Error()
+      }else{
+        if(typeof alias!=='string')throw Error()
+        const v=await lookup('')
+        if(v.status!=='ok'||v.stale||!(v.read_at>=v.checked&&v.read_at-v.verified<36*3600))throw Error()
+        const matches=v.rows.filter(r=>norm(r.alias)===norm(alias))
+        if(matches.length!==1||matches[0].alias!==alias||matches[0].offline)throw Error()
+        name=alias;ticket=v.actions?.[v.rows.indexOf(matches[0])]
+      }
+      if(!node.isConnected)return
+      if(ticket&&!/^[0-9a-f]{48}$/.test(ticket))throw Error()
+      const r={alias:name,ticket,sid,same:[]}
+      node.innerHTML=aliasControls(r)
+      node.querySelector('.dtName').classList.add('row','wrap')
+      node.querySelector('.dtOpen')?.classList.add('action')
+      if(!ticket)node.querySelector('.dtHint').textContent=tr('仅可复制简称','Copy only')
+      bindActions(node,r,()=>node.isConnected)
+    }catch{
+      node.textContent=tr('未核实联系人，请查看线索','Unverified contact. Check the details.')
     }
   }
 

@@ -209,6 +209,10 @@ function render(){
  $('refresh').innerHTML=icon('refresh',15)
  let titles={Directory:'Directory',Board:'Task board',Workload:'Agent workload',Alerts:'Failure alerts',Timeline:'Request timeline',Overview:'Agent activity',Sessions:'Session explorer',Handoffs:'Handoff history',Projects:'Project progress',Sources:'Data sources'}
  let desc={Directory:'Find responsibilities and check names across known devices.',Board:'Assignments, acceptance evidence and next steps.',Workload:'Compare logged activity across agents. Event counts do not measure effort or productivity.',Alerts:'Review errors and denied handoffs. Historical failures may have been retried.',Timeline:'Follow each request through tool activity, peer calls and logged replies.',Overview:'Local sessions and recorded exchanges across your agents.',Sessions:'Select a session to inspect its requests, tools and replies.',Handoffs:'Inspect each call and the evidence behind it.',Projects:'Automatic activity summaries and your own milestones. Completion reflects checked milestones only.',Sources:'Coverage, evidence and limitations.'}
+ if(live&&page==='Overview'){
+  titles.Overview='Follow-up'
+  desc.Overview='All tasks and saved ideas. Folder and time filters apply to activity below.'
+ }
  let top='<div class="intro spread wrap"><div><h1>'+titles[page]+'</h1><p class="sub">'+desc[page]+'</p></div><div class="row"><span class="health">'+fmt(data.checked||data.stamp)+'</span>'+(['Sources','Board','Directory'].includes(page)?'':'<select aria-label="Time range" onchange="days=+this.value;render()">'+[[0,'All time'],[1,'Last 24 hours'],[7,'Last 7 days'],[30,'Last 30 days']].map(([n,x])=>'<option value="'+n+'" '+(days===n?'selected':'')+'>'+x+'</option>').join('')+'</select>')+'</div></div>'
  if(page==='Directory'){
    body.innerHTML=top+'<div id="dtArea" translate="no"></div>'
@@ -218,7 +222,11 @@ function render(){
  }
  let content=''
  if(page==='Board')content=boardView()
- if(page==='Overview')content=boardShortcut()+overview()
+ if(page==='Overview'){
+  if(live){
+   content=followOverview()+boardShortcut()+'<details class="followActivity" '+(activityOpen?'open':'')+'><summary>Activity and statistics</summary>'+overview()+'</details>'
+  }else content=overview()
+ }
  if(page==='Sessions'){
  let filtered=ss.filter(s=>(!agent||s.agent===agent)&&(!status||s.status===status))
  content='<div class="card"><div class="head spread wrap"><h2>'+filtered.length+' sessions</h2><div class="row filters wrap"><select aria-label="Agent" onchange="agent=this.value;render()">'+opts(agents,agent,'All agents')+'</select><select aria-label="State" onchange="status=this.value;render()">'+opts([...new Set(data.sessions.map(s=>s.status))],status,'Any state')+'</select></div></div>'+table(filtered)+'</div>'}
@@ -233,9 +241,11 @@ function render(){
  const notes=[...data.warnings,notice].filter(Boolean)
  body.innerHTML=top+(notes.length?'<div class="notice">'+esc(notes.join(' · '))+'</div>':'')+content+'<div class="foot spread wrap"><span>'+esc(project||'All folders')+' · '+(live?'Local scan every 10s':'Open Start Atlas.cmd for live history')+'</span><button class="action" onclick="go(\'Sources\')">How records are counted ↗</button></div>'
  ;[side,$('crumb'),$('mode'),body].forEach(translateView)
+ mountFollow(body)
 }
 function show(title,html){
  $('drawerTitle').textContent=localized(title);$('details').innerHTML=html;translateView($('details'));if(!drawer.open)drawer.showModal();drawer.scrollTop=0
+ mountFollow($('details'))
 }
 function jump(id,role){
  const s=ses(id)
@@ -249,7 +259,7 @@ function openSession(id,all=false){
  id=decodeURIComponent(id);let s=ses(id);if(!s)return
  const related=data.links.filter(l=>l.sender===id||l.receiver===id)
  const kids=data.sessions.filter(x=>x.parent===id)
- let html='<h2 translate="no">'+esc(s.title)+'</h2><div class="sub">'+esc(s.project)+' · '+s.mode+' · '+tag(s.status)+'</div><small>'+esc(id.slice(2))+'</small><div class="box text">'+fmt(s.start,true)+' → '+fmt(s.end,true)+'<br>'+count(s,'request')+' requests · '+count(s,'answer')+' replies · '+count(s,'tool')+' tool events · '+count(s,'error')+' errors</div>'
+ let html='<h2 translate="no">'+esc(s.title)+'</h2><div class="sub">'+esc(s.project)+' · '+s.mode+' · '+tag(s.status)+'</div>'+(live?sessionActions(s):'')+'<small>'+esc(id.slice(2))+'</small><div class="box text">'+fmt(s.start,true)+' → '+fmt(s.end,true)+'<br>'+count(s,'request')+' requests · '+count(s,'answer')+' replies · '+count(s,'tool')+' tool events · '+count(s,'error')+' errors</div>'
  if(s.parent)html+=jump(s.parent,'Parent session')
  for(let kid of kids)html+=jump(kid.id,'Child session')
  if(related.length)html+='<details><summary style="cursor:pointer">'+related.length+' related handoffs</summary>'+feed(related,true)+'</details>'

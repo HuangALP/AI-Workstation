@@ -171,6 +171,104 @@ async function test(){
  assert.equal(await tab.locator('.dtCopy').count(),2)
  await tab.close()
 
+ // Use a mocked loopback origin so Web Crypto is available without an actual server.
+ const follow=fake(),project=follow.board.projects[0],tasks=project.tasks
+ const sid='C:'+uid
+ follow.sessions=[{id:sid,project:'虚构素材',title:'会话 <i>实例</i>',status:'Replied',mode:'Desktop',agent:'Codex',
+  start:Date.now(),end:Date.now(),events:[[Date.now(),'answer','SYNTHETIC-BODY']]}]
+ tasks[0].owner='用户'
+ tasks[0].followAlias='Demo'
+ tasks[1].owner='用户'
+ tasks.push({...tasks[1],title:'待补依据',evidence:'—'},
+  {...tasks[1],title:'助手复核',owner:'Codex',followKind:''},
+  {...tasks[1],title:'请核对',owner:'Codex',followKind:'check',followMissing:true},
+  {...tasks[1],title:'另一项决定',owner:'Codex',followKind:'decision'})
+ const samplePage=await b.newPage({locale:'zh-CN',serviceWorkers:'block'})
+ samplePage.setDefaultTimeout(4000)
+ samplePage.on('pageerror',e=>errors.push(e.message))
+ await samplePage.addInitScript(()=>{
+  window.recorded=[]
+  Object.defineProperty(navigator,'clipboard',{value:{async writeText(value){window.copied=value}}})
+ })
+ await samplePage.route('**/*',r=>{
+  const u=new URL(r.request().url())
+  if(u.origin!=='http://127.0.0.1')return r.abort()
+  if(u.pathname==='/history')return r.fulfill({json:follow})
+  if(u.pathname==='/')return r.fulfill({contentType:'text/html',body:demo.replace(/(<script id="payload"[^>]*>).*?(<\/script>)/s,
+   (_,start,end)=>start+JSON.stringify(follow).replaceAll('<','\\u003c')+end)})
+  if(u.pathname!=='/directory-data')return r.abort()
+  const headers=r.request().headers()
+  if(headers['x-atlas-open'])return r.fulfill({json:{id:uid}})
+  if(headers['x-atlas-session']===sid)return r.fulfill({json:{alias:'Demo',ticket:'a'.repeat(48)}})
+  return r.fulfill({json:{status:'ok',rows,actions:{0:'a'.repeat(48)},read_at:2,checked:1,verified:1}})
+ })
+ await samplePage.goto('http://127.0.0.1/')
+ const q=s=>samplePage.locator(s)
+ const cards=q('.follow .panel section:first-child')
+ const counts=()=>q('.followTabs strong').allTextContents()
+ assert.deepEqual(await counts(),['3','1','1','1'])
+ assert.equal(await cards.locator('.followCard').count(),3)
+ await cards.locator('.followMore').click()
+ assert.equal(await cards.locator('.followCard').count(),4)
+ await q('.followTabs button').nth(2).click()
+ assert.match(await cards.innerText(),/验证交接/)
+ await q('.followTabs button').nth(3).click()
+ assert.match(await cards.innerText(),/请核对/)
+ await q('.followTabs button').nth(0).click()
+ for(const lang of ['both','en','zh']){
+  await q('#language').selectOption(lang)
+  for(const width of [320,390,768,1024,1366]){
+   await samplePage.setViewportSize({width,height:820})
+   assert(await samplePage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),lang+' overview overflow '+width)
+  }
+ }
+ const taskTitle=cards.locator('.followTitle').first()
+ await taskTitle.click()
+ await q('#details .dtOpen').waitFor()
+ assert.deepEqual(await samplePage.evaluate(()=>window.recorded),[])
+ assert.match(await q('#details').innerText(),/log <script>bad/)
+ await q('#details .ideaToggle').click()
+ await q('#closeDrawer').click()
+ await q('.ideaList .followTitle').waitFor()
+ await samplePage.evaluate(()=>go('Board'))
+ const firstTask=q('.boardRow').first()
+ await firstTask.locator('summary').click()
+ await firstTask.locator('.dtOpen').waitFor()
+ assert.equal(await firstTask.locator('.ideaToggle').getAttribute('aria-pressed'),'true')
+ assert.deepEqual(await samplePage.evaluate(()=>window.recorded),[])
+ await samplePage.evaluate(()=>go('Sessions'))
+ await q('button.tr').first().click()
+ await q('#details .dtOpen').waitFor()
+ assert.deepEqual(await samplePage.evaluate(()=>window.recorded),[])
+ await q('#details .ideaToggle').click()
+ await q('#closeDrawer').click()
+ const keys=await samplePage.evaluate(()=>JSON.parse(localStorage.getItem('atlas-ideas-v1')))
+ assert.equal(keys.length,2)
+ assert(keys.every(x=>/^[a-f0-9]{64}$/.test(x)))
+ await samplePage.goto('http://127.0.0.1/')
+ await samplePage.reload()
+ await q('.ideaList .followTitle').nth(1).waitFor()
+ assert.equal(await q('.ideaList i').count(),0)
+ assert.doesNotMatch(await q('.ideaList').innerText(),/SYNTHETIC-BODY/)
+ await q('.ideaList .dtOpen').first().click()
+ await samplePage.waitForFunction(()=>window.recorded.length===1)
+ await q('.ideaList .ideaRemove').first().click()
+ await samplePage.waitForFunction(()=>document.querySelectorAll('.ideaList .followTitle').length===1)
+ project.tasks=[]
+ await samplePage.reload()
+ await q('.ideaRemove').waitFor()
+ assert.match(await q('.ideaList').innerText(),/来源暂不可用/)
+ assert.match(await cards.innerText(),/暂时不用你处理/)
+ await samplePage.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw Error('denied')}}))
+ await samplePage.reload()
+ assert.match(await q('.ideaList').innerText(),/仅保留到刷新前/)
+ await samplePage.evaluate(()=>openSession(encodeURIComponent(data.sessions[0].id)))
+ await q('#details .ideaToggle').click()
+ await q('#closeDrawer').click()
+ await q('.ideaList .followTitle').waitFor()
+ assert.deepEqual(errors,[])
+ await samplePage.close()
+
  console.log('Board browser checks passed')
  }finally{await b.close()}
 }

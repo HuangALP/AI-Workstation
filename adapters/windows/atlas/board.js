@@ -79,22 +79,22 @@ function boardShortcut(){
  ${repair||`<span class="row"><span>Accepted</span><b>${boardCount(all,'accepted')} / ${all.length}</b><span>Blocked</span><b>${boardCount(all,'blocked')}</b> →</span>`}</button>`
 }
 function resetBoard(){boardProject=boardOwner=boardState='';render()}
-function boardRow(t,id,num){
- const value=(label,v)=>v&&v!=='—'&&v!=='-'?`<div><dt>${label}</dt><dd translate="no">${esc(v)}</dd></div>`:''
+function boardRow(p,t,id,num){
  return `<details class="boardRow" data-key="${esc(id)}" ${expandedTasks.has(id)?'open':''}>
  <summary><span class="boardDot ${t.status}"></span><span class="boardTitle"><b translate="no">${esc(t.title)}</b>
   <small class="row">${num?'<span>#'+num+'</span>':''}<i style="background:${col(t.owner)||'#97a3b2'}"></i><span>${ownerLabel(t.owner)}</span></small></span>
  <span class="boardBadge ${t.status}">${boardStates[t.status]}</span><span class="boardArrow">⌄</span></summary>
- <dl>${t.incomplete?'<dt class="boardMissing">Missing evidence or result</dt>':''}${value('Evidence',t.evidence)}${value('Result or blocker',t.result)}${value('Next step',t.action)}</dl></details>`
+ ${taskFields(p,t)}</details>`
 }
 body.addEventListener('toggle',e=>{
  const el=e.target
+ if(el.matches('.followActivity')&&el.isConnected)activityOpen=el.open
  if(el.dataset.track&&el.isConnected){
   if(el.open)moreTracked.add(el.dataset.track)
   else moreTracked.delete(el.dataset.track)
  }
  if(el.matches('.boardRow')&&el.isConnected){
-  if(el.open)expandedTasks.add(el.dataset.key)
+  if(el.open){expandedTasks.add(el.dataset.key);mountFollow(el)}
   else expandedTasks.delete(el.dataset.key)
  }
 },true)
@@ -150,7 +150,7 @@ function boardView(){
   html+=activityView(p,activity)
   for(const milestone of new Set(rows.map(t=>t.milestone))){
    html+=`<h3 ${milestone?'translate="no"':''}>${esc(milestone||'Other tasks')}</h3>`
-   for(const t of rows.filter(t=>t.milestone===milestone))html+=boardRow(t,JSON.stringify([p.id,milestone,t.title]),model.timeline&&!issues.length?p.tasks.indexOf(t)+1:0)
+   for(const t of rows.filter(t=>t.milestone===milestone))html+=boardRow(p,t,JSON.stringify([p.id,milestone,t.title]),model.timeline&&!issues.length?p.tasks.indexOf(t)+1:0)
   }
   html+='</article>'
  }
@@ -208,4 +208,186 @@ function taskTrail(p,rows,model){
   <small>Observed changes only. Assignment does not confirm acceptance.</small>
   <small>Times reflect scans. Up to 12 changes per current task.</small>
  </section>`
+}
+
+// Follow-up uses recorded ownership and evidence only. The directory resolves actions.
+Object.assign(labels,{
+ 'Follow-up':'跟进与灵感',
+ 'All tasks and saved ideas. Folder and time filters apply to activity below.':'这里汇总全部任务和收藏。文件夹与时间只筛选下方的活动统计。',
+ 'Activity and statistics':'活动与统计','My decisions':'等我决定','My reviews':'我来验收',
+ 'Blocked tasks':'受阻','To verify':'待核对','For me':'需要我处理','Back to my tasks':'回到我的事项',
+ 'Nothing needs you right now.':'暂时不用你处理','No tasks in this group.':'这一组暂无任务。',
+ 'Only readable tasks are shown. Check the board for missing records.':'仅展示可读任务，请到看板核对缺项。',
+ 'Recent results':'最近成果','No accepted results yet.':'暂无已验收的成果。',
+ 'Task details':'任务详情','View details':'查看详情','Not recorded':'未记录','Project updated':'项目更新',
+ 'Status observed':'观察到状态变化','No linked session':'未指定联系人','More':'展开全部',
+ 'Contact unavailable':'暂时无法核实联系人','Review the last exchange':'回顾上次对话',
+ 'Pick up later':'接着想','Outside the task list':'不计入待办',
+ 'Save a task or session from its details.':'打开任务或会话详情，收藏想继续的内容。',
+ '☆ Save for later':'☆ 收藏到接着想','★ Saved':'★ 已收藏','Remove saved item':'移除收藏',
+ 'Saved in this browser only. Clearing site data removes saved items.':'仅保存在当前浏览器。清除网站数据会丢失收藏。',
+ 'Changes last only until this page reloads.':'无法持久保存，本次更改仅保留到刷新前。',
+ 'Saved item unavailable':'收藏的来源暂不可用','Loading saved items…':'正在读取收藏…'
+})
+const followLabels={decision:'My decisions',accept:'My reviews',blocked:'Blocked tasks',check:'To verify'}
+const followColors={decision:'warn',accept:'good',blocked:'bad',check:'blue'}
+const hasRecord=v=>typeof v==='string'&&!['','-','—','待补','待查','无','N/A'].includes(v.trim())
+function followKind(t){
+ if(Object.hasOwn(t,'followKind'))return Object.hasOwn(followLabels,t.followKind)?t.followKind:''
+ if(t.owner==='用户'&&t.status!=='accepted')
+  return t.status==='review'&&!t.incomplete&&hasRecord(t.evidence)&&hasRecord(t.result)?'accept':'decision'
+ return t.status==='blocked'?'blocked':t.status==='review'?'check':''
+}
+function followTarget(t){
+ return t.followAlias?`<div class="followTarget" data-alias="${esc(t.followAlias)}"></div>`:''
+}
+function mountFollow(root){
+ for(const host of root.querySelectorAll('.followTarget')){
+  if(host.closest('.boardRow:not([open])')||host.dataset.mounted)continue
+  host.dataset.mounted='1'
+  const sid=data.sessions[host.dataset.session]?.id
+  if(typeof window.atlasFollow==='function'&&(sid||host.dataset.alias))
+   window.atlasFollow(host,sid?{sid}:{alias:host.dataset.alias})
+  else host.textContent=localized('Contact unavailable')
+ }
+ if(root.querySelector('.ideaList,.ideaToggle'))refreshIdeas()
+}
+function taskFields(p,t){
+ const value=(label,v)=>`<div><dt>${label}</dt><dd>${hasRecord(v)?'<span translate="no">'+esc(v)+'</span>':'<span class="mut">Not recorded</span>'}</dd></div>`
+ return `<dl class="followFields">${t.incomplete||t.followMissing?'<dt class="boardMissing">Missing evidence or result</dt>':''}
+ ${value('Evidence',t.evidence)}${value('Result or blocker',t.result)}${value('Next step',t.action)}</dl>
+ <div class="row wrap followDestination">${followTarget(t)||'<small>No linked session</small>'}${ideaButton(taskSource(p,t))}</div>`
+}
+let followGroup='',activityOpen=false
+const followExpanded=new Set()
+function moreFollow(name,total){
+ return total<=3?'':`<button class="action followMore" aria-expanded="${followExpanded.has(name)}" onclick="followExpanded.${followExpanded.has(name)?'delete':'add'}('${name}');${name==='ideas'?'refreshIdeas()':'render()'}"><span>${followExpanded.has(name)?'Show fewer':'More'}</span> (${total})</button>`
+}
+function taskInfo(pi,ti){
+ const p=data.board?.projects[pi],t=p?.tasks[ti]
+ if(!t)return
+ show('Task details',`<h2 translate="no">${esc(t.title)}</h2><div class="sub"><span translate="no">${esc([p.name,t.milestone].filter(Boolean).join(' · '))}</span>
+ · <span>${esc(ownerLabel(t.owner))}</span> · <span>${boardStates[t.status]}</span></div>${taskFields(p,t)}`)
+}
+function followCard({p,t,pi,ti,kind,at},done){
+ const open=`taskInfo(${pi},${ti})`
+ const line=(label,v)=>`<p class="followLine"><b>${label}</b> ${hasRecord(v)?'<span translate="no">'+esc(v)+'</span>':'<span>Not recorded</span>'}</p>`
+ return `<article class="followCard"><div class="row wrap"><span class="tag ${followColors[kind]||'good'}">${followLabels[kind]||'Accepted'}</span>
+ <small translate="no">${esc(p.name)}</small><small>${esc(ownerLabel(t.owner))}</small></div>
+ <button class="followTitle" translate="no" onclick="${open}">${esc(t.title)}</button>
+ ${kind==='accept'?line('Evidence',t.evidence):''}
+ ${line('Result or blocker',t.result)}${done?'':line('Next step',t.action)}
+ <div class="row wrap followControls">${done?'':followTarget(t)}<button class="action" onclick="${open}">View details</button>
+ ${at||p.updated?`<small><span>${at?'Status observed':'Project updated'}</span> <time>${fmt(at||p.updated)}</time></small>`:''}</div></article>`
+}
+function followOverview(){
+ const model=data.board,list=model?.projects||[]
+ const stale=!!notice||data.checked-model?.scanned>35000
+ const partial=!model||model.errors?.length||model.partial||list.some(p=>p.issues?.length)
+ const rows=list.flatMap((p,pi)=>p.tasks.map((t,ti)=>{
+  const at=(t.changes||[]).reduce((last,x)=>Array.isArray(x)&&x.length===5&&Number.isSafeInteger(x[0])&&x[0]<=model.scanned&&x[3]===t.owner&&x[4]===t.status?Math.max(last,x[0]):last,0)
+  return {t,p,pi,ti,kind:followKind(t),at}
+ })).sort((a,b)=>b.at-a.at||(b.p.updated||0)-(a.p.updated||0))
+ const needs=rows.filter(r=>followGroup?r.kind===followGroup:['decision','accept'].includes(r.kind))
+ const done=rows.filter(r=>r.t.status==='accepted'&&!r.t.incomplete&&!r.t.followMissing&&hasRecord(r.t.evidence)&&hasRecord(r.t.result))
+ const cards=(set,key,emptyText)=>set.length?set.slice(0,followExpanded.has(key)?set.length:3).map(r=>followCard(r,key==='done')).join('')+moreFollow(key,set.length):empty(emptyText)
+ return `<section class="follow">
+ <div class="followTabs">${Object.entries(followLabels).map(([k,title])=>`<button class="card" aria-pressed="${followGroup===k}" onclick="followGroup=followGroup==='${k}'?'':'${k}';followExpanded.delete('tasks');render()">
+ <span>${title}</span><strong class="tag ${followColors[k]}">${rows.filter(r=>r.kind===k).length}</strong></button>`).join('')}</div>
+ ${partial?'<div class="notice">Only readable tasks are shown. Check the board for missing records.</div>':stale?'<div class="notice">Some records may be stale.</div>':''}
+ <div class="grid"><div class="panel"><section class="card">
+ <div class="head spread wrap"><h2>${followLabels[followGroup]||'For me'}</h2>${followGroup?`<button class="action" onclick="followGroup='';followExpanded.delete('tasks');render()">Back to my tasks</button>`:''}</div>
+ ${cards(needs,'tasks',partial||stale?'Some sources unavailable':followGroup?'No tasks in this group.':'Nothing needs you right now.')}</section>
+ <section class="card"><div class="head"><h2>Recent results</h2></div>${cards(done,'done',partial?'Some sources unavailable':'No accepted results yet.')}</section></div>
+ <section class="card"><div class="head spread wrap"><h2>Pick up later</h2><small>Outside the task list</small></div><div class="ideaList"></div></section>
+ </div></section>`
+}
+
+// Only digests leave memory. Rebuild labels from the current model, never from storage.
+const ideaStore='atlas-ideas-v1',ideaKeys=new Map()
+let ideas=[],ideasTemporary=!window.crypto?.subtle,ideaGeneration=0
+if(live&&!ideasTemporary){
+ try{
+  const saved=JSON.parse(localStorage.getItem(ideaStore)||'[]')
+  if(!Array.isArray(saved)||saved.some(v=>typeof v!=='string'||!/^[0-9a-f]{64}$/.test(v)))throw Error()
+  ideas=[...new Set(saved)]
+ }catch{ideasTemporary=true}
+}
+function ideaKey(source){
+ if(!ideaKeys.has(source)){
+  const temporary='temp-'+ideaKeys.size
+  const key=window.crypto?.subtle?crypto.subtle.digest('SHA-256',new TextEncoder().encode(source))
+   .then(buf=>Array.from(new Uint8Array(buf),x=>x.toString(16).padStart(2,'0')).join(''))
+   .catch(()=>{ideasTemporary=true;return temporary}):Promise.resolve(temporary)
+  ideaKeys.set(source,key)
+ }
+ return ideaKeys.get(source)
+}
+function ideaNote(){
+ return ideasTemporary?'Changes last only until this page reloads.':'Saved in this browser only. Clearing site data removes saved items.'
+}
+function storeIdea(key,remove){
+ ideas=ideas.filter(k=>k!==key)
+ if(!remove)ideas.unshift(key)
+ if(!ideasTemporary){
+  try{localStorage.setItem(ideaStore,JSON.stringify(ideas))}catch{ideasTemporary=true}
+ }
+ refreshIdeas()
+}
+function ideaButton(source){
+ return `<button class="btn ideaToggle" data-source="${esc(source)}" disabled>☆ Save for later</button><small class="ideaNote">${ideaNote()}</small>`
+}
+function sessionTarget(i){return `<div class="followTarget" data-session="${i}"></div>`}
+function sessionActions(s){
+ return `<div class="row wrap followDestination">${sessionTarget(data.sessions.indexOf(s))}${ideaButton('atlas-idea-v1/'+s.id)}</div>`
+}
+function taskSource(p,t){return 'atlas-task-v1/'+JSON.stringify([p.id,t.milestone||'',t.title])}
+async function refreshIdeas(){
+ const generation=++ideaGeneration
+ for(const note of document.querySelectorAll('.ideaNote'))note.textContent=localized(ideaNote())
+ for(const button of document.querySelectorAll('.ideaToggle')){
+  if(button.closest('.boardRow:not([open])'))continue
+  const source=button.dataset.source
+  const load=async()=>{
+   const key=await ideaKey(source)
+   if(!button.isConnected)return
+   const saved=ideas.includes(key)
+   button.textContent=localized(saved?'★ Saved':'☆ Save for later')
+   button.setAttribute('aria-pressed',String(saved))
+   button.onclick=()=>storeIdea(key,ideas.includes(key))
+   button.disabled=false
+  }
+  load()
+ }
+ const list=document.querySelector('.ideaList')
+ if(!list)return
+ if(!list.firstChild)list.textContent=localized('Loading saved items…')
+ const visible=ideas.slice(0,followExpanded.has('ideas')?ideas.length:3)
+ const matches=new Map()
+ if(visible.length){
+  const wanted=new Set(visible)
+  const match=async(source,item)=>{
+   const key=await ideaKey(source)
+   if(wanted.has(key))matches.set(key,matches.has(key)?null:item)
+  }
+  await Promise.all([
+   ...data.sessions.map((s,i)=>match('atlas-idea-v1/'+s.id,{s,i})),
+   ...(data.board?.projects||[]).flatMap((p,pi)=>p.tasks.map((t,ti)=>match(taskSource(p,t),{p,t,pi,ti})))
+  ])
+ }
+ if(generation!==ideaGeneration||!list.isConnected)return
+ list.innerHTML=(visible.map(key=>{
+  const {s,i,p,t,pi,ti}=matches.get(key)||{}
+  const open=s?'openSession('+attr(s.id)+')':'taskInfo('+pi+','+ti+')'
+  return `<article class="followCard"><div class="spread wrap"><small translate="no">${esc(s?.project||p?.name)}</small>
+   <button class="action ideaRemove">Remove saved item</button></div>
+   ${s||t?`<button class="followTitle" translate="no" onclick="${open}">${esc((s||t).title)}</button>
+   ${s?`<div class="row wrap">${tag(s.status)}<time class="mut small">${fmt(s.end)}</time></div>`:
+   `<p class="followLine"><b>Next step</b> ${hasRecord(t.action)?'<span translate="no">'+esc(t.action)+'</span>':'<span>Not recorded</span>'}</p>`}
+   <div class="row wrap followControls">${s?sessionTarget(i):followTarget(t)}<button class="action" onclick="${open}">${s?'Review the last exchange':'View details'}</button></div>`:
+   '<p class="mut">Saved item unavailable</p>'}</article>`
+ }).join('')||empty('Save a task or session from its details.'))+moreFollow('ideas',ideas.length)+`<p class="ideaNote">${ideaNote()}</p>`
+ list.querySelectorAll('.ideaRemove').forEach((button,i)=>button.onclick=()=>storeIdea(visible[i],true))
+ translateView(list)
+ mountFollow(list)
 }

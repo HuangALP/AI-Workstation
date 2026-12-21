@@ -7,6 +7,7 @@ from pathlib import Path
 if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 from history import safe
+from atlas_directory import UNSAFE
 
 ROOT = Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'AgentAtlas' / 'projects'
 COLUMNS = ('任务','负责人','状态','版本及依据位置','验收结果或阻塞原因','下一步及解除条件')
@@ -14,6 +15,9 @@ STATES = {'待办':'todo','进行中':'active','阻塞':'blocked','待验收':'r
           '待复核':'review','已验收':'accepted'}
 OWNERS = {'Codex','Antigravity','DeepSeek','待分配','用户'}
 LIMIT = 128 * 1024
+FOLLOW = {'等我决定':'decision', '我来验收':'accept', '待核对':'check', '助手复核':''}
+MARKER = re.compile(r'【(等我决定|我来验收|待核对|助手复核|联系：([^【】]+))】')
+RESERVED = re.compile(r'[【［\[]\s*(?:等我决定|我来验收|待核对|助手复核|联\s*系)')
 
 def plain(path):
     return not path.is_symlink() and not path.is_junction()
@@ -27,9 +31,40 @@ def text(path):
         raise ValueError('oversize')
     return data.decode('utf-8-sig')
 
-def clean(s):
+def clean(s, limit=180):
     s = re.sub(r'(?i)(?:\b100\.\d+\.\d+\.\d+\b|(?:配对码|验证码|密码|密钥|令牌|token)\s*[：:=]?\s*\S+|\b\d{10}\b|tskey-\S+|[a-z]:[\\/]\S+)', '[redacted]', s)
-    return safe(s, 180)
+    return safe(s, limit)
+
+def follow(action, owner, state, missing):
+    """Only an explicit contact can identify a recipient. Never infer it from ownership."""
+    kind, alias = None, ''
+    while (match := MARKER.match(action)):
+        name = match[2]
+        if name is None:
+            if kind is not None:
+                break
+            kind = FOLLOW[match[1]]
+        else:
+            if (alias or name.strip()!=name or len(name)>240 or UNSAFE.search(name)
+                    or clean(name,240)!=' '.join(name.split())
+                    or re.search(r'[\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069]',name)):
+                break
+            alias = name
+        action = action[match.end():].lstrip()
+    # A duplicated, malformed or misplaced marker invalidates the entire routing hint.
+    # Never pass the unparsed suffix to excerpts (including mobile).
+    if RESERVED.search(action) or ((kind is not None or alias) and action.startswith('】')):
+        action, alias, kind = '', '', 'check'
+    if state == 'accepted':
+        kind = ''
+    elif missing and (state == 'review' or kind == 'accept'):
+        kind = 'check'
+    elif kind is None:
+        if owner == '用户':
+            kind = 'accept' if state == 'review' else 'decision'
+        else:
+            kind = {'blocked':'blocked', 'review':'check'}.get(state, '')
+    return dict(action=clean(action), followKind=kind, followAlias=alias, followMissing=missing)
 
 def cells(line):
     return tuple(x.strip() for x in re.split(r'(?<!\\)\|', line[1:-1]))
@@ -95,8 +130,16 @@ def scan(state):
         # Keep the known schema across blanks and any number of broken pipe
         # rows. Detect another table by its own divider, not its column names.
         paragraph = len(gap) > 1 and any(nonempty for _, nonempty in gap)
-        other_table = (not separator and number < len(lines) and divider(lines[number])
-                       and (gap or not (known_owner and known_status)))
+        following = lines[number].strip() if number < len(lines) else ''
+        other_table = (not separator and (gap or not (known_owner and known_status))
+                       and divider(following))
+        # Inside a continuous task table a repeated six-cell divider can follow
+        # a damaged task, not just a new header. Keep validating every row below.
+        if (other_table and has_data and not gap and following.startswith('|')
+                and following.endswith('|') and len(cells(following)) == len(COLUMNS)
+                and (len(fields) == 1 or (len(fields) == len(COLUMNS)
+                     and (known_owner or known_status or not fields[1])))):
+            other_table = False
         if paragraph or other_table or (gap and not expect_separator and divider(line)):
             if not other_table and (known_owner or known_status or divider(line)):
                 issue(number, 'header')
@@ -135,9 +178,10 @@ def scan(state):
         seen.add((group,title))
         missing = any(v.strip() in ('','-','—','待补','待查','无','N/A') for v in (evidence,result))
         unverified = status == '已验收' and missing
-        rows.append(dict(title=clean(title),owner=owner,status='review' if unverified else STATES[status],
-                         milestone=group,evidence=clean(evidence),result=clean(result),action=clean(action),
-                         incomplete=unverified))
+        state = 'review' if unverified else STATES[status]
+        rows.append(dict(title=clean(title),owner=owner,status=state,
+                         milestone=group,evidence=clean(evidence),result=clean(result),
+                         incomplete=unverified,**follow(action,owner,state,missing)))
     finish()
     if not rows and not issues:
         raise ValueError('no recognized task table')

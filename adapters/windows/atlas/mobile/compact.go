@@ -72,6 +72,18 @@ func digest(v any) string {
 	b, _ := json.Marshal(v)
 	return fmt.Sprintf("%x", sha256.Sum256(b))[:32]
 }
+
+// Suppress directory references even when an editor also pasted them into
+// a public-facing caption. No alias or alias-derived lookup key goes on wire.
+func nameText(v string) string {
+	return strings.ToLower(strings.Map(func(r rune) rune {
+		if r >= '！' && r <= '～' {
+			return r - '！' + '!'
+		}
+		return r
+	}, strings.Join(strings.Fields(v), "")))
+}
+
 func summarize(data []byte) (packet, error) {
 	var input monitorView
 	var out packet
@@ -79,6 +91,25 @@ func summarize(data []byte) (packet, error) {
 		return out, errors.New("missing board")
 	}
 	board := input.Board
+	private := make(map[string]bool)
+	for _, p := range board.Projects {
+		for _, t := range p.Tasks {
+			if alias := nameText(t.FollowAlias); alias != "" {
+				private[alias] = true
+			}
+		}
+	}
+	hide := func(v, fallback string) string {
+		if v != "" && len(private) > 0 {
+			text := nameText(v)
+			for alias := range private {
+				if strings.Contains(text, alias) {
+					return fallback
+				}
+			}
+		}
+		return v
+	}
 	sessions := sessionIndex(input.Sessions)
 	out.Talks = exchanges(input.Links, sessions)
 	out.Scanned = board.Scanned
@@ -115,6 +146,7 @@ func summarize(data []byte) (packet, error) {
 			return packet{}, errors.New("invalid project ID")
 		}
 		row := project{Name: caption(p.Name, "项目", 64), Updated: p.Updated, Owners: make(map[string]map[string]int)}
+		row.Name = hide(row.Name, "项目")
 		for _, a := range p.Activity {
 			if session, ok := sessions[a.Sid]; ok && session.Agent == a.Agent {
 				row.Log = append(row.Log, turns(session)...)
@@ -147,7 +179,12 @@ func summarize(data []byte) (packet, error) {
 			}
 			row.Owners[owner][status]++
 			if len(row.Steps) < 80 {
-				row.Steps = append(row.Steps, makeStep(t, owner, status))
+				item := makeStep(t, owner, status)
+				item.Group = hide(item.Group, "项目步骤")
+				item.Title = hide(item.Title, "任务摘要已隐藏")
+				item.Next = hide(item.Next, "")
+				item.Note = hide(item.Note, "")
+				row.Steps = append(row.Steps, item)
 			} else {
 				out.Partial = true
 			}

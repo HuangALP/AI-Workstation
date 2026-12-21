@@ -151,9 +151,22 @@ def eligible(view):
     except (OSError,ValueError,TypeError,RecursionError,OverflowError,KeyError):
         return {}
 
-def response(requests):
+def response(requests, sessions=()):
+    if sessions:
+        if requests or len(sessions)!=1 or not sessions[0].startswith('C:'):
+            return {}
+        sid=sessions[0][2:]
+        if not UUID.fullmatch(sid):
+            return {}
     view=reader.get()
     valid=eligible(view)
+    if sessions:
+        # Same opaque ticket as the directory. Only a second request made on
+        # click can redeem it, after a fresh read of both local sources.
+        for ticket,(i,ident) in valid.items():
+            if ident==sid:
+                return dict(alias=view['rows'][i]['alias'],ticket=ticket)
+        return {}
     if requests:
         if len(requests)!=1 or not re.fullmatch('[0-9a-f]{48}',requests[0]):
             return {}
@@ -167,7 +180,8 @@ def serve(h):
     if not data or not allowed(h,True):
         return h.send_error(404)
     try:
-        body = json.dumps(response(h.headers.get_all('X-Atlas-Open',[])),ensure_ascii=False).encode()
+        body = json.dumps(response(h.headers.get_all('X-Atlas-Open',[]),
+                                   h.headers.get_all('X-Atlas-Session',[])),ensure_ascii=False).encode()
     except OSError:
         return h.send_error(503)
     h.send_response(200)

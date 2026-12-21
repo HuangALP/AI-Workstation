@@ -42,6 +42,48 @@ class BoardTests(unittest.TestCase):
         self.assertTrue(rows[1]['incomplete'])
         self.assertNotIn('Private body',str(view))
 
+    def test_follow_rules(self):
+        for owner,state,evidence,tag,expected in [
+                ('用户','待验收','v1','','accept'),
+                ('用户','阻塞','v1','','decision'),
+                ('用户','待办','—','','decision'),
+                ('用户','待验收','—','','check'),
+                ('Codex','待复核','v1','','check'),
+                ('Codex','进行中','v1','',''),
+                ('Codex','阻塞','v1','','blocked'),
+                ('Codex','阻塞','v1','【等我决定】','decision'),
+                ('用户','待验收','v1','【助手复核】',''),
+                ('Codex','待验收','v1','【我来验收】','accept'),
+                ('Codex','待验收','—','【我来验收】','check'),
+                ('Codex','已验收','—','【等我决定】','check'),
+                ('用户','已验收','v1','【等我决定】',''),
+                ('用户','待验收','v1','【待核对】','check')]:
+            for prefix in (tag, tag+' 【联系：Ｄemo 名】', '【联系：Ｄemo 名】 '+tag):
+                with self.subTest(owner=owner,state=state,prefix=prefix,evidence=evidence):
+                    line=f'| Demo | {owner} | {state} | {evidence} | pass | {prefix}  Next |'
+                    row,=board.parse('\n'.join([HEADER,SEP,line]))
+                    self.assertEqual(row['action'],'Next')
+                    self.assertEqual(row['followAlias'],'Ｄemo 名' if '联系' in prefix else '')
+                    self.assertEqual(row['followKind'],expected)
+                    self.assertIs(row['followMissing'],evidence=='—')
+                    self.assertEqual(row['status'],'review' if row['incomplete'] else board.STATES[state])
+        row,=board.parse('\n'.join([HEADER,SEP,'| Demo | 用户 | 待验收 | log | 待补 | Next |']))
+        self.assertTrue(row['followMissing'])
+        self.assertEqual(row['followKind'],'check')
+
+    def test_bad_contact_does_not_expose_unparsed_hints(self):
+        for prefix in ['【联系：Canary】【联系：Canary】','【助手复核】【我来验收】',
+                       '【等我决定】【等我决定】','【联系：】','【联系： Canary】',
+                       '【联系：Canary','text 【联系：Canary】','【联系:Canary】',
+                       '【联 系：Canary】','【联系：Canary】】','[联系：Canary]',
+                       '【联系：【Canary】】','【联系：<Canary>】','【联系：token=Canary】',
+                       '【联系：12345678-1234-4234-9234-123456789abc】']:
+            row,=board.parse('\n'.join([HEADER,SEP,VERIFY.replace('get sample',prefix+' Next')]))
+            self.assertEqual((row['followAlias'],row['action'],row['followKind']),('','','check'))
+            self.assertNotIn('Canary',str(row))
+        alias='Ｄemo  名'
+        self.assertEqual(board.follow(f'【联系：{alias}】 Next','Codex','active',False)['followAlias'],alias)
+
     def test_invalid_project_does_not_hide_other_projects(self):
         (self.root/'broken').mkdir()
         view=board.read_board(self.root)
@@ -94,6 +136,25 @@ class BoardTests(unittest.TestCase):
                '| --- | --- | --- |','| Private-canary | x | 2 |','## Next',HEADER,SEP,VERIFY]
         p=self.project(lines,[])
         self.assertEqual([t['title'] for t in p['tasks']],['Build','Verify'])
+
+    def test_bad_row_before_repeated_divider_keeps_next_task(self):
+        for damaged,code in [(BAD,'status'),(BAD.replace('Codex | typo','Unknown | 待办'),'owner'),
+                             ('| Private-canary |','columns'),(BUILD.replace('Build','New').replace('Codex',''),None)]:
+            with self.subTest(damaged=damaged):
+                lines=[GROUP,HEADER,SEP,BUILD,damaged,SEP,VERIFY]
+                p=self.project(lines,([(5,code)] if code else [])+[(6,'separator')])
+                self.assertEqual([t['title'] for t in p['tasks']],
+                                 ['Build','Verify'] if code else ['Build','New','Verify'])
+                if not code:
+                    self.assertEqual(p['tasks'][1]['owner'],'待分配')
+                with self.assertRaises(ValueError):
+                    board.parse('\n'.join(lines))
+
+    def test_unrelated_table_with_its_own_divider_ends_task_scan(self):
+        for head,sep in [('| Tool | Codex | Days |','| --- | --- | --- |'),
+                         ('| Tool | Group | Days | Cost | Date | Name |',SEP)]:
+            lines=[GROUP,HEADER,SEP,BUILD,head,sep,VERIFY.replace('Verify','Private-canary')]
+            self.assertEqual([t['title'] for t in self.project(lines,[])['tasks']],['Build'])
 
     def test_damaged_run_after_gap_recovers_without_guessing_other_tables(self):
         for damaged in (['|坏行|错误|'], ['|坏行|错误|','| Private-canary |','',BAD]):
