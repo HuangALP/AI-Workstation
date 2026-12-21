@@ -8,7 +8,7 @@
 
 在仓库根目录运行 `python -I -B -X utf8 tools/devices.py --demo --only atlas.board.py`，用四份虚构档案比较同一更新。查看[组件目录与设备订阅](docs/devices.md)，了解依赖、能力变化和应保留的本机定制。工具只生成预览，不部署、不连接其他设备。
 
-运行 `python -I -B -X utf8 tools/coordination.py --demo`，查看两台虚构设备如何合并同一条更新提醒。参见[选择更新与验收回执](docs/coordination.md)。
+运行 `python -I -B -X utf8 tools/coordination.py --demo`，查看两台虚构设备如何合并同一条更新提醒。参见[选择更新与验收回执](docs/coordination.md)。需要由一处汇报时，按[跨设备合并提醒](docs/notices.md)区分生成、送达和设备验收。
 
 ## 用虚构设备演练签名与失败恢复
 
