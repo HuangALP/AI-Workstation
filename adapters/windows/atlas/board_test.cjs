@@ -124,6 +124,53 @@ async function test(){
  await p.locator('.boardJump').click()
  assert(p.url().endsWith('#board'))
  assert.deepEqual(errors,[])
+// Never invoke a protocol handler or the OS clipboard. All values are synthetic.
+ const js=read('directory.js')
+ assert.equal(js.split('location.assign(').length,2)
+ const demo=html.replace('/*TEAM_MODULE*/null',()=>js.replace('location.assign(','window.recorded.push('))
+ const tab=await b.newPage({locale:'zh-CN',serviceWorkers:'block'})
+ tab.setDefaultTimeout(5000)
+ const uid='12345678-1234-4234-9234-123456789abc'
+ const rows=['工作端','个人端'].map((device,i)=>({device,project:device,role:'示例',alias:i?'Ａ B':'Demo',title:i?'【Ａ B】示例':'【Demo】示例',topics:[],offline:false}))
+ let resolve=true
+ await tab.addInitScript(()=>{
+   window.recorded=[]
+   Object.defineProperty(navigator,'clipboard',{value:{async writeText(value){
+     if(window.rejectWrite)throw Error()
+     window.copied=value
+   }}})
+ })
+ await tab.route('**/*',r=>{
+   const u=new URL(r.request().url())
+   if(u.origin!=='http://atlas.invalid')return r.abort()
+   if(u.pathname==='/')return r.fulfill({contentType:'text/html',body:demo})
+   if(u.pathname==='/history')return r.fulfill({json:d})
+   if(u.pathname!=='/directory-data')return r.abort()
+   if(r.request().headers()['x-atlas-open'])return r.fulfill({json:resolve?{id:uid}:{}})
+   return r.fulfill({json:{status:'ok',rows,actions:{0:'a'.repeat(48)}}})
+ })
+ await tab.goto('http://atlas.invalid/#directory')
+ await tab.waitForSelector('.dtOpen')
+ assert.equal(await tab.locator('.dtOpen').count(),1)
+ await tab.locator('.dtCopy').nth(1).click()
+ assert.equal(await tab.evaluate(()=>window.copied),'Ａ B')
+ assert.equal(await tab.locator('.dtCopy').nth(1).textContent(),'✓')
+ await tab.evaluate(()=>window.rejectWrite=true)
+ await tab.locator('.dtCopy').first().click()
+ await tab.waitForSelector('.dtHint input')
+ assert.equal(await tab.locator('.dtHint input').inputValue(),'Demo')
+ assert.deepEqual(await tab.evaluate(()=>window.recorded),[])
+ await tab.click('.dtOpen')
+ await tab.waitForFunction(()=>window.recorded.length===1)
+ assert.equal(await tab.evaluate(()=>window.recorded[0]),'codex://threads/'+uid)
+ assert(!(await tab.content()).includes(uid))
+ resolve=false
+ await tab.click('.dtOpen')
+ await tab.waitForSelector('.dtOpen',{state:'detached'})
+ assert.equal(await tab.evaluate(()=>window.recorded.length),1)
+ assert.equal(await tab.locator('.dtCopy').count(),2)
+ await tab.close()
+
  console.log('Board browser checks passed')
  }finally{await b.close()}
 }

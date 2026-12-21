@@ -40,7 +40,17 @@ nav button{white-space:nowrap;min-width:0}
 #roster .roFilters{flex-wrap:nowrap;margin:12px 0 0}
 #roster select{flex:1;width:0;min-height:44px}
 #roster input{width:100%;min-width:0;min-height:44px;background:#f4f7f8;color:inherit;border:1px solid #d7e1df;border-radius:12px;font:inherit;font-size:16px;padding:8px 12px;margin-top:10px}
-#roster .roHead h3{flex:1 1 95px}
+#roster .roNameLine{display:flex;align-items:center;gap:2px;flex:1 1 122px;min-width:0;max-width:100%}
+#roster .roNameLine h3{min-width:0;white-space:pre-wrap}
+#roster .roCopy{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;margin:-7px 0;padding:0;border:0;border-radius:12px;color:#176b60;background:transparent}
+#roster .roCopy:active,#roster .roCopy.done{background:#e6f4ee}
+#roster .roCopy:before,#roster .roCopy:after{content:"";grid-area:1/1;width:11px;height:13px;border:1.6px solid;border-radius:3px;transform:translate(-2px,-2px)}
+#roster .roCopy:after{transform:translate(2px,2px);background:white}
+#roster .roCopy.done:before{width:15px;height:8px;border-width:0 0 2px 2px;border-radius:0;transform:translateY(-2px) rotate(-45deg)}
+#roster .roCopy.done:after{display:none}
+#roster .roManual{display:block;font-size:13px;color:#734509;margin-top:10px}
+#roster .roManual input{-webkit-user-select:text;user-select:text}
+#roster .roAnnounce{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
 #roster summary,#roster h2{color:#11645c}
 #roster summary{min-height:44px;padding:12px 0 4px;font-weight:600}
 #roster .roWarn{color:#8c510a}
@@ -286,6 +296,7 @@ function makeRoster(){
  add(trial,'summary',tr('新简称查重 · 全部共享条目','Check all shared names'));
  field(trial,'roName',tr('输入拟用简称','Proposed short name'));
  const result=add(trial,'p',undefined,'hint');result.id='roResult';result.setAttribute('role','status');
+ const feedback=add(pane,'div',undefined,'roAnnounce');feedback.id='roFeedback';feedback.setAttribute('role','status');
  const list=add(pane,'div');list.id='roList';
  lang.onclick=()=>{
   const saved=['roDevice','roFilter','roSearch','roName'].map(id=>[id,$(id).value]);
@@ -295,6 +306,50 @@ function makeRoster(){
  };
  clock.hidden=true;button.disabled=!!request;button.textContent=request?'刷新中':'刷新';
  showRoster();
+}
+// Copy only the shared alias. Matching normalizes names, copying must not.
+function aliasButton(card,line,alias){
+ const b=add(line,'button',undefined,'roCopy'),label=tr('复制简称','Copy short name');
+ b.type='button';b.title=label;b.setAttribute('aria-label',label+' '+alias);
+ let reset,waiting=false;
+ b.onclick=async e=>{
+  e.preventDefault();e.stopPropagation();
+  if(waiting)return;
+  waiting=true;clearTimeout(reset);b.classList.remove('done');
+  const feedback=$('roFeedback');
+  feedback.textContent='';
+  card.querySelector('.roManual')?.remove();
+  let field;
+  function selectName(){
+   if(!field){
+    const box=add(card,'label',tr('请长按下方简称，选择“复制”','Touch and hold the name to copy'),'roManual');
+    field=add(box,'input');field.readOnly=true;field.value=alias;
+    field.autocomplete='off';field.spellcheck=false;
+   }
+   field.focus({preventScroll:true});field.select();field.setSelectionRange(0,alias.length);
+  }
+  let copied=false;
+  try{
+   if(window.isSecureContext&&navigator.clipboard?.writeText){
+    await navigator.clipboard.writeText(alias);
+    copied=true;
+   }else{
+    // Insecure LAN HTTP: keep selection and copy inside the original tap.
+    selectName();
+    copied=document.execCommand('copy')===true;
+   }
+  }catch{}finally{waiting=false}
+  if(!card.isConnected)return;
+  if(!copied){
+   feedback.textContent=tr('请手动复制简称','Copy manually');
+   try{selectName()}catch{}
+   return;
+  }
+  if(field){field.parentNode.remove();b.focus({preventScroll:true})}
+  b.classList.add('done');
+  b.title=feedback.textContent=tr('已复制简称','Copied');
+  reset=setTimeout(()=>{b.classList.remove('done');b.title=label},1500);
+ };
 }
 function showRoster(){
  if(tab!==4||!$('roster'))return;
@@ -333,7 +388,9 @@ function showRoster(){
  if(!shown.length)add(list,'article',tr('当前筛选没有匹配项。','No filter matches.'));
  for(const r of shown){
   const card=add(list,'article'),top=add(card,'div',undefined,'roHead');
-  add(top,'h3',r.alias);add(top,'span',deviceLabel(r.device),'badge');
+  const line=add(top,'div',undefined,'roNameLine');
+  add(line,'h3',r.alias);aliasButton(card,line,r.alias);
+  add(top,'span',deviceLabel(r.device),'badge');
   if(duplicate(r))add(top,'span',tr('重名','Duplicate'),'badge review');
   if(r.offline||pending)add(top,'span',r.offline?tr('离线待核','Offline'):tr('待核','Review'),'badge review');
   add(card,'p',r.role);
@@ -341,6 +398,7 @@ function showRoster(){
 }
 async function refreshRoster(){
  if(document.hidden||request||tab!==4)return;
+ let keepSelection=false;
  const ctrl=request=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),8000);
  button.disabled=true;button.textContent='刷新中';
  try{
@@ -350,11 +408,14 @@ async function refreshRoster(){
   const data=await res.json();
   if(request!==ctrl)return;
   if(data.schema!==1||!Array.isArray(data.rows))throw Error();
+  // A background refresh must not discard a long-press selection. Revocation
+  // and changed data always replace the list immediately.
+  keepSelection=!rosterError&&!!document.querySelector('#roList .roManual')&&JSON.stringify(data)===JSON.stringify(rosterData);
   rosterData=data;rosterAccess='';rosterError=false;
  }catch(e){if(request===ctrl)rosterError=true}
  finally{
   clearTimeout(timeout);
-  if(request===ctrl){request=null;button.disabled=false;button.textContent='刷新';showRoster()}
+  if(request===ctrl){request=null;button.disabled=false;button.textContent='刷新';if(!keepSelection)showRoster()}
  }
 }
 function render(s){

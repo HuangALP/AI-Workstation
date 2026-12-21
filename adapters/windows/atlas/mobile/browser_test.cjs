@@ -1,5 +1,43 @@
 const {chromium}=require(require('node:path').join(require('node:os').homedir(),'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'))
 const assert=require('node:assert/strict')
+// Synthetic endpoints and stubbed writes only. Do not access a system clipboard.
+async function checkAliasCopy(page){
+ const alias='Ａb  ３校对';
+ const ts=new Date().toISOString().replace(/\.\d+Z/,'Z');
+ await page.route('**/team',route=>route.fulfill({json:{
+  schema:1,verified_at:ts,checked_at:ts,status:'ok',rows:[
+   {device:'work',alias,role:'检查书目',offline:false},
+   {device:'personal',alias:'ab3校对',role:'检查版次',offline:false}
+  ]}}))
+ await page.evaluate(()=>{
+  window.copyLog=[]
+  Object.defineProperty(navigator,'clipboard',{value:{
+   writeText:async text=>{window.copyLog.push(text);if(window.denyCopy)throw Error('denied')}
+  }})
+  Object.defineProperty(document,'execCommand',{value:()=>{window.copyLog.push('UNEXPECTED');return false}})
+  if(!window.isSecureContext||!navigator.clipboard.writeText)throw Error('expected secure loopback')
+ })
+ await page.locator('#nav button').last().click()
+ await page.locator('#roDevice').selectOption('work')
+ await page.locator('#roFilter').selectOption('same')
+ const copy=page.locator('#roList .roCopy')
+ await copy.waitFor()
+ assert.equal(await copy.getAttribute('title'),'复制简称')
+ await copy.tap()
+ await page.locator('#roList .roCopy.done').waitFor()
+ assert.deepEqual(await page.evaluate(()=>window.copyLog),[alias])
+ await page.locator('#roLang').click()
+ await page.evaluate(()=>{window.denyCopy=true})
+ assert.match(await copy.getAttribute('aria-label'),/Copy short name/)
+ await copy.press('Enter')
+ assert.equal(await page.locator('#roList .roManual input').inputValue(),alias)
+ assert.deepEqual(await page.evaluate(()=>window.copyLog),[alias,alias])
+ assert.equal(await page.locator('#roList a, #roList .done').count(),0)
+ await page.locator('#nav button').first().click()
+ assert.equal(await page.locator('#roList').count(),0)
+ await page.unroute('**/team')
+}
+
 async function run(){
  const browser=await chromium.launch({channel:'msedge',headless:true,chromiumSandbox:true,args:['--disable-background-networking','--no-first-run']})
  try{
@@ -64,6 +102,7 @@ async function run(){
    assert.equal(await page.locator('#notice').textContent(),'')
    await page.getByText('Demo Alpha').waitFor()
   }
+  if(!tablet&&!ipad&&!shadow)await checkAliasCopy(page)
   assert.equal(page.url(),process.argv[2]+'/')
   assert.equal(downloads.length,0)
   console.log('Dashboard opened without download')

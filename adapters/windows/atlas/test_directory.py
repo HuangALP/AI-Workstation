@@ -20,6 +20,8 @@ class DirectoryTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.source=Path(temp.name)/'fiction.json'
         self.enterContext(patch.object(directory,'SOURCE',self.source))
+        self.enterContext(patch.object(directory,'LINKS',self.source.with_name('links.json')))
+        self.enterContext(patch.object(directory,'LOCAL_DEVICE',None))
         self.reader=directory.Reader()
         self.enterContext(patch.object(directory,'reader',self.reader))
         self.now=int(time.time())-20
@@ -52,6 +54,50 @@ class DirectoryTests(unittest.TestCase):
                        dict(offline=1),dict(project='C:/example'),dict(role='')]:
             self.assertFalse(self.write(rows=[dict(self.rows[0],**change)])['rows'])
         self.assertTrue(self.write(checked_at=self.now-40*3600,verified_at=self.now-41*3600)['stale'])
+
+    def test_strict_links(self):
+        self.write(rows=self.rows[:1])
+        uid='12345678-1234-4234-9234-123456789abc'
+        row=dict(alias='DemoAlias',id=uid)
+        link=self.source.with_name('links.json')
+        when=lambda n:time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(n))
+        def setup(**changes):
+            data=dict(schema=1,status='ok',device='工作端',verified_at=when(self.now),rows=[row])
+            data.update(changes)
+            link.write_text(json.dumps(data),'utf8')
+            return directory.response([])['actions']
+        self.assertFalse(setup())
+        self.enterContext(patch.object(directory,'LOCAL_DEVICE','工作端'))
+        self.assertEqual(list(setup()),[0])
+        ticket=directory.response([])['actions'][0]
+        self.assertNotIn(uid,json.dumps(directory.response([])))
+        self.assertEqual(directory.response([ticket]),{'id':uid})
+        for args in [[ticket,ticket],['bad'],[ticket+'0']]:
+            self.assertEqual(directory.response(args),{})
+        setup(rows=[dict(row,id=uid[:-1]+'d')])
+        self.assertFalse(directory.response([ticket]))
+        for bad in [dict(device='个人端'),dict(status='review'),dict(status='offline'),dict(schema=True),
+                    dict(verified_at=self.now),dict(verified_at=when(self.now-36*3600)),
+                    dict(verified_at=when(self.now+500)),dict(rows=[]),dict(rows=[row,row]),
+                    dict(rows=[row,dict(row,alias='Other')]),
+                    dict(rows=[row,dict(alias='Ｄemo Alias',id=uid[:-1]+'d')]),
+                    dict(rows=[dict(row,alias='demoalias')]),dict(rows=[dict(row,id=uid+'/extra')]),
+                    dict(rows=[dict(row,id=uid.replace('-',''))]),dict(rows=[dict(row,id='0'*36)]),
+                    dict(rows=[dict(row,url='extra')]),dict(extra=True)]:
+            self.assertFalse(setup(**bad))
+            self.assertFalse(directory.response([ticket]))
+        setup()
+        for rows in [self.rows,[self.rows[1]],[dict(self.rows[0],offline=True)]]:
+            self.write(rows=rows)
+            self.assertFalse(directory.response([])['actions'])
+        self.write(rows=self.rows[:1])
+        link.write_bytes(b'{"schema":1,"schema":1}')
+        self.assertFalse(directory.response([ticket]))
+        link.unlink()
+        self.assertFalse(directory.response([])['actions'])
+        setup()
+        self.source.unlink()
+        self.assertFalse(directory.response([ticket]))
 
     def test_routes(self):
         self.write()

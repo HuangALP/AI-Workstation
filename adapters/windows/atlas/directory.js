@@ -55,6 +55,63 @@
   }
   const hasProject=r=>norm(r.project)!==norm(r.device)
   const place=r=>[device(r.device),...(hasProject(r)?[r.project]:[]),r.title].join(' · ')
+const copyGlyph='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h1"/></svg>'
+  const label=(btn,text)=>{btn.title=text;btn.setAttribute('aria-label',text)}
+  function aliasControls(r){
+    const name=esc(r.alias)
+    const open=tr('在本机 Codex 打开','Open in local Codex')
+    const copy=tr('复制简称','Copy alias')
+    const button=r.ticket&&!r.offline&&!r.same.length
+      ?'<button type="button" class="dtOpen" title="'+open+'" aria-label="'+open+' · '+name+'">'+name+'</button>'
+      :'<strong>'+name+'</strong>'
+    return '<div class="dtName">'+button+'<button type="button" class="dtCopy" title="'+copy+'" aria-label="'+copy+' · '+name+'">'+copyGlyph+'</button></div><div class="dtHint" role="status"></div>'
+  }
+  let opening=false
+  function bindActions(node,r){
+    const copy=node.querySelector('.dtCopy'),open=node.querySelector('.dtOpen'),hint=node.querySelector('.dtHint')
+    copy.onclick=async e=>{
+      e.stopPropagation()
+      hint.replaceChildren()
+      try{
+        await navigator.clipboard.writeText(r.alias)
+        copy.textContent='✓'
+        const done=tr('已复制','Copied')
+        label(copy,done);hint.textContent=done
+        clearTimeout(copy.timer)
+        copy.timer=setTimeout(()=>{
+          copy.innerHTML=copyGlyph
+          label(copy,tr('复制简称','Copy alias')+' · '+r.alias)
+          if(hint.textContent===done)hint.replaceChildren()
+        },1600)
+      }catch{
+        copy.innerHTML=copyGlyph
+        label(copy,tr('复制简称','Copy alias')+' · '+r.alias)
+        const field=document.createElement('input')
+        field.readOnly=true;field.value=r.alias;field.autocomplete='off';field.spellcheck=false
+        const msg=tr('请手动复制','Select and copy manually')
+        label(field,msg);hint.replaceChildren(msg,field);field.focus();field.select()
+      }
+    }
+    if(open)open.onclick=async e=>{
+      e.stopPropagation()
+      if(opening||!e.isTrusted||!current()||!node.isConnected)return
+      opening=true
+      try{
+        const res=await fetch('directory-data',{mode:'same-origin',headers:{'X-Atlas-Directory':'desktop','X-Atlas-Open':r.ticket},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(3500)})
+        if(!res.ok)throw Error()
+        const {id}=await res.json()
+        if(typeof id!=='string'||id.length!==36||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))throw Error()
+        if(!current()||!node.isConnected||document.hidden||disconnected||!r.ticket)return
+        location.assign('codex://threads/'+id)
+      }catch{
+        r.ticket=null
+        const text=document.createElement('strong')
+        text.textContent=r.alias;open.replaceWith(text)
+        hint.textContent=tr('链接待核，请复制简称','Unverified link. Copy the alias.')
+      }finally{opening=false}
+    }
+  }
+
   function draw(){
     const f=filters, terms=f.dtFind.trim().split(/\s+/u).map(norm)
     const list=rows.filter(r=>(!f.dtDevice||f.dtDevice===r.device)&&(!f.dtProject||f.dtProject===r.project)
@@ -65,12 +122,13 @@
     $('dtList').innerHTML=list.map(r=>{
       const details=(name,items)=>items.length?'<details><summary>'+name+' · '+items.length+'</summary>'+
         items.map(x=>'<div>'+esc(place(x))+'</div>').join('')+'</details>':''
-      return '<article><div><strong>'+esc(r.alias)+'</strong><div class="mut">'+esc(r.role)+'</div></div>'+
+      return '<article><div>'+aliasControls(r)+'<div class="mut">'+esc(r.role)+'</div></div>'+
         '<div><span class="pill">'+device(r.device)+'</span>'+(hasProject(r)?' '+esc(r.project):'')+'</div><div>'+
         (r.offline?'<span class="dtWarn">'+tr('待复核','Pending')+'</span>':'')+
         details(tr('同名','Duplicates'),r.same)+details(tr('职责近似','Similar roles'),r.near)+'</div></article>'
     }).join('')||'<div class="section mut">'+(!snapshot&&!disconnected?tr('正在读取…','Loading…'):rows.length?
       tr('没有匹配条目','No matches'):tr('暂无可信名册，等待核实','Waiting for a verified directory'))+'</div>'
+    $('dtList').querySelectorAll('article').forEach((node,i)=>bindActions(node,list[i]))
     check()
   }
   function choices(){
@@ -99,7 +157,7 @@
     finally{loaded=Date.now();inFlight=false}
     const v=snapshot||{rows:[]}
     const warn=disconnected||v.stale||v.status==='error'||(v.status!=='ok'&&!v.rows.some(r=>r.offline))
-    rows=v.rows.map(r=>({...r,offline:warn||r.offline,same:[],near:[]}))
+    rows=v.rows.map((r,i)=>({...r,ticket:warn?null:v.actions?.[i],offline:warn||r.offline,same:[],near:[]}))
     for(const a of rows)for(const b of rows){
       if(a===b)continue
       if(norm(a.alias)===norm(b.alias))a.same.push(b)

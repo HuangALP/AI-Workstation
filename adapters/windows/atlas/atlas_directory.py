@@ -3,7 +3,8 @@ import json, re, stat, threading, time
 from datetime import datetime, timezone
 from pathlib import Path
 
-import os
+import os, hashlib, secrets, unicodedata
+from collections import Counter
 SOURCE = Path(os.environ.get('LOCALAPPDATA',Path.home())) / 'AgentAtlas' / 'team-directory.json'
 
 LIMIT = 512 * 1024
@@ -25,7 +26,7 @@ def seconds(value):
     require(isinstance(value,str) and re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ',value))
     return int(datetime.strptime(value,'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc).timestamp())
 
-def read(path, now):
+def read_object(path):
     for entry in [*reversed(path.parents), path]:
         st = entry.lstat()
         require(not stat.S_ISLNK(st.st_mode) and not getattr(st,'st_file_attributes',0)&0x400)
@@ -33,7 +34,10 @@ def read(path, now):
     with path.open('rb') as stream:
         raw = stream.read(LIMIT+1)
     require(len(raw)<=LIMIT)
-    obj = json.loads(raw.decode('utf-8-sig'), object_pairs_hook=unique)
+    return json.loads(raw.decode('utf-8-sig'), object_pairs_hook=unique)
+
+def read(path,now):
+    obj = read_object(path)
     require(isinstance(obj,dict) and set(obj)=={'schema','verified_at','checked_at','status','rows'})
     require(type(obj['schema']) is int and obj['schema']==1 and obj['status'] in ('ok','review','offline'))
     verified, checked = (seconds(obj[k]) for k in ('verified_at','checked_at'))
@@ -97,12 +101,73 @@ def allowed(h, data=False):
             and not re.search('Android|Mobile|iPhone|iPad',headers.get('User-Agent',''),re.I)
             and not any(k in headers for k in ('Forwarded','X-Forwarded-For','X-Forwarded-Host')))
 
+# Set this independently in the reviewed local adapter, never from a browser request.
+LOCAL_DEVICE = None
+LINKS = Path(os.environ['LOCALAPPDATA'])/'AgentAtlas'/'team-links.json' if os.environ.get('LOCALAPPDATA') else None
+HANDLE_KEY = secrets.token_bytes(32)
+UUID = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}',re.I|re.ASCII)
+
+def folded(name):
+    return ''.join(unicodedata.normalize('NFKC',name).upper().lower().split())
+
+def eligible(view):
+    """No stale link cache. Re-read on click, bind handles to this local view."""
+    try:
+        now=int(time.time())
+        require(LOCAL_DEVICE in ('工作端','个人端') and LINKS and LINKS.is_absolute())
+        require(view['status']=='ok' and not view['stale'] and 0<=now-view['verified']<MAX_AGE
+                and view['checked']<=now)
+        data=read_object(LINKS)
+        require(isinstance(data,dict) and set(data)=={'schema','device','verified_at','status','rows'})
+        require(type(data['schema']) is int and data['schema']==1 and data['device']==LOCAL_DEVICE)
+        require(data['status']=='ok' and isinstance(data['verified_at'],str))
+        verified=seconds(data['verified_at'])
+        require(0<=now-verified<MAX_AGE)
+        records=data['rows']
+        require(isinstance(records,list) and 0<len(records)<=300)
+        aliases,ids=Counter(),Counter()
+        by_name={}
+        for row in records:
+            require(isinstance(row,dict) and set(row)=={'alias','id'})
+            name,ident=row['alias'],row['id']
+            require(isinstance(name,str) and 0<len(name)<=240 and folded(name)
+                    and not re.search(r'[【】\x00-\x1f\x7f]',name) and not UNSAFE.search(name))
+            require(isinstance(ident,str) and UUID.fullmatch(ident))
+            aliases[folded(name)]+=1
+            ids[ident.lower()]+=1
+            by_name[name]=ident.lower()
+        names=Counter(folded(x['alias']) for x in view['rows'])
+        result={}
+        for i,r in enumerate(view['rows']):
+            name=r['alias']
+            ident=by_name.get(name)
+            if (r['device']!=LOCAL_DEVICE or r['offline'] or not ident or ids[ident]!=1
+                    or names[folded(name)]!=1 or aliases[folded(name)]!=1):
+                continue
+            material=json.dumps([i,r,ident,verified,view['verified'],view['checked']],sort_keys=True).encode()
+            ticket=hashlib.blake2s(material,key=HANDLE_KEY,digest_size=24).hexdigest()
+            result[ticket]=(i,ident)
+        return result
+    except (OSError,ValueError,TypeError,RecursionError,OverflowError,KeyError):
+        return {}
+
+def response(requests):
+    view=reader.get()
+    valid=eligible(view)
+    if requests:
+        if len(requests)!=1 or not re.fullmatch('[0-9a-f]{48}',requests[0]):
+            return {}
+        pair=valid.get(requests[0])
+        return {'id':pair[1]} if pair else {}
+    return dict(view,actions={i:ticket for ticket,(i,_) in valid.items()})
+
+
 def serve(h):
     data = h.path == h.server.prefix+'directory-data'
     if not data or not allowed(h,True):
         return h.send_error(404)
     try:
-        body = json.dumps(reader.get(),ensure_ascii=False).encode()
+        body = json.dumps(response(h.headers.get_all('X-Atlas-Open',[])),ensure_ascii=False).encode()
     except OSError:
         return h.send_error(503)
     h.send_response(200)
