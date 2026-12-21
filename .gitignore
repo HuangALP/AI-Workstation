@@ -123,3 +123,10 @@
 !/adapters/windows/atlas/mobile/timeline.go
 !/adapters/windows/atlas/mobile/timeline_test.go
 !/adapters/windows/ATLAS-UPGRADE.md
+
+# Offline fictional directory only.
+!/examples/session-directory/directory.cjs
+!/examples/session-directory/sample.json
+!/examples/session-directory/template.html
+!/examples/session-directory/test.cjs
+!/examples/session-directory/README.md

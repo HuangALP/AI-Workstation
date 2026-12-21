@@ -1,0 +1,45 @@
+[
+  {
+    "device": "甲机",
+    "project": "纸桥计划",
+    "title": "【实验记录】记录纸桥荷载与修订",
+    "preferred": true
+  },
+  {
+    "device": "乙机",
+    "project": "折纸社",
+    "title": "【实 验记录】核对折痕与尺寸",
+    "status": "offline"
+  },
+  {
+    "device": "甲机",
+    "project": "气象屋",
+    "title": "【K2 分析】比较雨量与气温"
+  },
+  {
+    "device": "乙机",
+    "project": "纸桥计划",
+    "title": "【Ｋ２分析】核对受力与结构"
+  },
+  {
+    "device": "乙机",
+    "project": "气象屋",
+    "title": "【雨量分析】比较雨量与积水"
+  },
+  {
+    "device": "甲机",
+    "project": "纸桥计划",
+    "title": "【器材保管】申领夹具和砝码"
+  },
+  {
+    "device": "乙机",
+    "project": "绘图组",
+    "title": "【草图归档】整理图纸和图例"
+  },
+  {
+    "device": "甲机",
+    "project": "折纸社",
+    "title": "【器材保管】一次借用",
+    "status": "temporary"
+  }
+]

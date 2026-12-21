@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>AI 团队通讯录</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f6;color:#203537;font:15px/1.6 system-ui,'Microsoft YaHei',sans-serif}
+main{max-width:1140px;margin:auto;padding:30px 32px 60px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}h1,h2,p{margin:0}
+h1{font-size:27px;letter-spacing:.02em}h2{font-size:17px}p,small,.sub{color:#506568;font-size:13px}header p{margin-top:4px}header b{color:#13695e;background:#ddf0e9;padding:5px 12px;border-radius:25px;font-size:13px}
+section{background:white;border:1px solid #d8e2e1;border-radius:16px;margin-top:20px;padding:18px 22px}
+.controls{display:grid;grid-template-columns:2fr 1fr 1.4fr 1fr auto;gap:12px;align-items:end}
+input,select,button,a{font:inherit;color:inherit;min-width:0;border-radius:8px}
+label{font-size:13px;color:#475b60;min-width:0}input,select{background:#fff;border:1px solid #b9cdcd;padding:9px;width:100%;margin-top:5px;font-size:14px;color:#163739;height:43px}
+input:focus,select:focus,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #26a696;outline-offset:2px}
+button,a{cursor:pointer;display:inline-block;text-decoration:none;border:1px solid #b8cecb;background:white;color:#056558;padding:7px 13px;font-size:14px}
+button:hover,a:hover,button[aria-pressed=true]{background:#08665e;color:white;border-color:#08665e}
+#reset{height:43px}#chips{display:flex;flex-wrap:wrap;gap:7px;margin:16px 0 0}#chips button{font-size:13px;border-radius:30px;padding:5px 13px}
+#suggest{margin-top:14px;color:#145950;background:#e9f5f1;border-left:3px solid #178578;padding:10px 14px;font-size:14px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 0 12px}#list{border-top:1px solid #d8e2e1}
+article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.64fr) auto;gap:6px 22px;padding:16px 0;align-items:center;border-bottom:1px solid #e5ebeb;overflow-wrap:anywhere}
+article:last-child{border:0}article strong{font-size:16px}article p{font-size:14px}article .position{font-size:14px}article summary{font-size:13px}
+article details{grid-column:1/-1;background:#f2f7f7;padding:5px 10px;border-radius:7px}details p{padding:4px 0}summary{cursor:pointer;color:#08665e}
+article .alert{background:#fff4de}article .alert summary{color:#934300}article .target{width:106px;text-align:center}article .jump{color:#0b665c;font-size:13px}article .jump:hover{color:white}
+footer{margin:14px 2px 0;font-size:13px;color:#526c6b}#new{margin-top:16px;border-top:1px solid #e1eae9;padding-top:12px}#new input{max-width:500px}#answer{white-space:pre-line;overflow-wrap:anywhere}
+@media(max-width:760px){main{padding:18px 13px}h1{font-size:23px}section{padding:15px}.controls{grid-template-columns:1fr 1fr;gap:9px}.controls label:first-child{grid-column:1/-1}article{grid-template-columns:minmax(0,1fr) auto;gap:5px 8px}article .position{grid-row:2;grid-column:1/-1}article .position br{display:none}article .target{width:auto}.bar{flex-wrap:wrap}article .target a{padding:6px}#chips button{padding:5px 10px}}
+</style>
+<main>
+<header><div><h1>AI 团队通讯录</h1><p id="scope"></p></div><b id="mode"></b></header>
+<section>
+<div class="controls">
+<label>关键词<input id="query" type="search" autocomplete="off" placeholder="输入简称、任务或项目"></label>
+<label>设备<select id="device"></select></label><label>项目<select id="project"></select></label>
+<label>职责<input id="role" type="search" placeholder="输入职责" autocomplete="off"></label>
+<button id="reset">重置</button>
+</div>
+<div id="chips" aria-label="筛选提示"></div>
+<details id="new"><summary>起名前先查简称</summary>
+<p>输入简称或【简称】说明。查全部已知会话，忽略空白、大小写与全半角差别。仅试查，不保存。</p>
+<input id="name" aria-label="拟用简称" autocomplete="off" placeholder="拟用简称"><p id="answer" role="status"></p></details>
+</section>
+<div role="status" id="suggest"></div>
+<section><div class="bar"><h2 id="total"></h2><small>职责近似时先核对分工，保留不同会话</small></div><div id="list"></div></section>
+<footer>同名建议只用于区分。用户指定名称优先，业务数字保留。临时、归档、未知职责不占名。离线仅对照已有快照，跨端信息待补查。页面不改名、不发信、不联网。</footer>
+</main>
+<script>
+'use strict';
+const rules=/*RULES*/null;
+const data=/*DIRECTORY*/null;
+const {norm,parse,similar}=rules, {rows,local}=data;
+const $=id=>document.getElementById(id);
+const el=(type,txt,cls='')=>{const t=document.createElement(type);t.textContent=txt;t.className=cls;return t};
+$('mode').textContent=local?'本机专用 · 请勿转发':'虚构示例 · 无真实入口';
+$('scope').textContent=data.scope+' · 共 '+rows.length+' 条'+(data.excluded?' · 未纳入 '+data.excluded+' 条':'');
+for(const id of ['device','project']){
+  $(id).add(new Option(id==='device'?'全部设备':'全部项目',''));
+  for(const x of new Set(rows.map(r=>r[id])))$(id).add(new Option(x,x));
+}
+let selected=0;
+const filters=[['全部',()=>true],['简称冲突',r=>r.same.length],['职责近似',r=>r.near.length],['待复核',r=>r.offline]];
+filters.forEach(([title,test],i)=>{
+  const b=el('button',title+' '+rows.filter(test).length);
+  b.onclick=()=>{selected=i;refresh()};$('chips').append(b);
+});
+function refresh(){
+  [...$('chips').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===selected)));
+  const terms=$('query').value.trim().split(/\s+/u).map(norm),job=norm($('role').value);
+  const candidates=rows.filter(r=>filters[selected][1](r) && ['device','project'].every(k=>!$(k).value||r[k]===$(k).value)
+    && norm([r.alias,r.role,...r.topics].join('|')).includes(job)
+    && terms.every(t=>norm([r.alias,r.title,r.role,r.device,r.project,...r.topics].join('|')).includes(t)));
+  const rank=r=>norm(r.alias)===norm($('query').value||job)?0:r.offline?2:1;
+  candidates.sort((a,b)=>rank(a)-rank(b));
+  $('total').textContent='会话 · '+candidates.length+' / '+rows.length;
+  const top=candidates[0];
+  $('suggest').textContent=!top?'没有匹配项。试试减少关键词或重置筛选。':
+    !job&&!terms[0]&&candidates.length>1?'输入任务查找负责人，或点开相关提示比较两端分工。':
+    top.same.length?'这个简称有多条记录，请按设备和项目选择。':
+    '先看【'+top.alias+'】 · '+top.device+' / '+top.project+(top.aliasOnly?' · 仅有简称，职责待复核':' · '+top.role);
+  const list=$('list'); list.replaceChildren();
+  for(const r of candidates){
+    const a=el('article',''), info=el('div',''), pos=el('div','', 'position');
+    info.append(el('strong',r.alias),el('p',r.aliasOnly?'仅有简称，按所在设备查找':r.role));
+    pos.append(el('span',r.device+(r.offline?' · 待复核':'')+' '),el('br',''),el('small',r.project));
+    const target=el('div','','target');
+    if(r.href){const link=el('a','打开会话 ↗','jump');link.href=r.href;link.setAttribute('aria-label','打开会话 '+r.alias);target.append(link)}
+    else target.append(el('small',local?'按名称定位':'仅示例'));
+    a.append(info,pos,target);
+    for(const [label,items,warning] of [['同名',r.same,true],['相近职责',r.near,false]]){
+      if(!items.length)continue;
+      const det=el('details','',warning?'alert':'');det.open=warning||selected===2;
+      det.append(el('summary',label+' '+items.length+(warning?' · '+r.suggestion:'')));
+      items.forEach(t=>det.append(el('p',t)));a.append(det);
+    }
+    list.append(a);
+  }
+}
+$('name').oninput=()=>{
+  const {alias,role}=parse($('name').value.trim());
+  const key=norm(alias);
+  const hits=rows.filter(r=>norm(r.alias)===key);
+  const references=[{alias,role,topics:[]},...hits];
+  const near=rows.filter(r=>norm(r.alias)!==key && references.some(a=>similar(a,r)));
+  const show=r=>r.device+' / '+r.project+' · '+r.title;
+  $('answer').textContent=key?[hits.length?'已占用，先复用或在括号内加最短限定。':'清单内未见同名，离线范围仍待复核。',
+    ...hits.map(show),...near.map(r=>'近似 · '+show(r))].join('\n'):'';
+};
+for(const id of ['query','role','device','project'])$(id).oninput=refresh;
+$('reset').onclick=()=>{for(const id of ['query','role','device','project','name'])$(id).value='';$('answer').textContent='';selected=0;refresh()};
+refresh();
+</script>
+</html>
