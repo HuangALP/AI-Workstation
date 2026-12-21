@@ -91,6 +91,9 @@
 !/tools/devices.py
 !/tools/coordination.py
 !/tools/notices.py
+!/tools/device_status.py
+!/tests/test_device_status.py
+!/docs/device-status.md
 !/tests/test_notices.py
 !/docs/notices.md
 !/tests/test_coordination.py

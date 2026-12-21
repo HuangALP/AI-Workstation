@@ -9,6 +9,8 @@ python -I -B -X utf8 -m unittest discover -s tests -p test_coordination.py
 
 第一条的 `published` 是公开版本。两台设备发现同一个规则更新，`devices` 中均为 `discovered`，`pending` 中只有一条，列出两个设备别名。若只确认其中一台收到提醒，另一台仍待提醒。提醒、实际应用、验收是三件不同的事。
 
+如需按已验收的公开章节判断适用差异，另见[最小设备状态](device-status.md)。
+
 ## 一次完整的离线演练
 
 在仓库根用 Python 3.10+ 运行下例。它只在内存中模拟一台已验收、一台尚未接收的情况。
