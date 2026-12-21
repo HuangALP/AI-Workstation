@@ -8,6 +8,8 @@
 
 在仓库根目录运行 `python -I -B -X utf8 tools/devices.py --demo --only atlas.board.py`，用四份虚构档案比较同一更新。查看[组件目录与设备订阅](docs/devices.md)，了解依赖、能力变化和应保留的本机定制。工具只生成预览，不部署、不连接其他设备。
 
+运行 `python -I -B -X utf8 tools/coordination.py --demo`，查看两台虚构设备如何合并同一条更新提醒。参见[选择更新与验收回执](docs/coordination.md)。
+
 ## 用虚构设备演练签名与失败恢复
 
 已有可选依赖 cryptography 时，运行 `python -I -B -X utf8 tools/offline_demo.py --demo`。[离线演练](docs/offline-demo.md)只用临时测试密钥和两台虚构设备，验证设备独立批准、拒绝重放、强制中断与恢复。没有实机更新入口。

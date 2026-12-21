@@ -89,6 +89,9 @@
 
 # Only synthetic device profiles and the offline planner.
 !/tools/devices.py
+!/tools/coordination.py
+!/tests/test_coordination.py
+!/docs/coordination.md
 !/examples/devices/work.json
 !/examples/devices/personal.json
 !/examples/devices/home.json
