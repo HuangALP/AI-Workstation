@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 import json
 import multiprocessing
+import secrets
 from pathlib import Path
 import sys
 import tempfile
@@ -31,7 +32,7 @@ TARGET = "b" * 40
 PREFIX = b"\xef\xbb\xbf# Local notes\r\n"
 SUFFIX = b"Local footer\r\n"
 SOURCE = versions.FILES["rules"]
-CASES = ("devices", "rejection", "recovery", "rollback", "persistence")
+CASES = ("devices", "rejection", "recovery", "rollback", "persistence", "witness")
 
 
 class Rejected(Exception):
@@ -134,6 +135,61 @@ class Ledger:
             self.accepted = proposed
 
 
+REPLY_LIMIT = 5.0
+
+
+def receipt(binding, nonce, prior, proposed):
+    return dict(domain="witness-v1", binding=binding, nonce=nonce, prior=vars(prior),
+                advance=vars(proposed) if proposed else None)
+
+
+class Witness:
+    """Simulated trusted peer in the supervisor, outside BOTH restored snapshots."""
+    def __init__(self, binding, initial):
+        self.binding = binding
+        self.key = Ed25519PrivateKey.generate()
+        self.ledger = Ledger(initial)
+        self.online = True
+
+    def respond(self, nonce, prior, proposed):
+        if not self.online:
+            return None
+        # Only the trusted exercise controller may submit transitions on this
+        # private channel. A receipt is not a release or an installation grant.
+        self.ledger.confirm(prior, proposed)
+        return signed(self.key, receipt(self.binding, nonce, prior, proposed))
+
+
+class WitnessChannel:
+    def __init__(self, pipe):
+        self.pipe = pipe
+
+    def respond(self, nonce, prior, proposed):
+        self.pipe.send((nonce, prior, proposed))
+        check(self.pipe.poll(REPLY_LIMIT), "offline")
+        return self.pipe.recv()
+
+
+@dataclass(frozen=True)
+class Peer:
+    server: Witness | WitnessChannel
+    public: bytes
+    binding: str
+
+    def confirm(self, prior, proposed=None):
+        nonce = secrets.token_hex(32)
+        expected = pack(receipt(self.binding, nonce, prior, proposed))
+        started = time.monotonic()
+        try:
+            reply = self.server.respond(nonce, prior, proposed)
+        except (OSError, EOFError):
+            raise Rejected("offline") from None
+        check(reply is not None, "offline")
+        body = verify(self.public, reply, "witness-v1")
+        check(pack(body) == expected, "witness")
+        check(0 <= time.monotonic() - started <= REPLY_LIMIT, "offline")
+
+
 def initial_bytes():
     return pack(dict(phase="initial", floor=1, bundle=None))
 
@@ -143,6 +199,7 @@ class DurableLedger:
     store: offline_store.Store
     initial: Mark
     checkpoint: object = None
+    peer: Peer | None = None
 
     @property
     def path(self):
@@ -151,6 +208,10 @@ class DurableLedger:
     def confirm(self, prior, proposed=None):
         # No cached high-water mark. Rebuild from the trusted log under the
         # same transaction that compares the prior and advances the phase.
+        if self.peer is not None:
+            # A disconnected controller must not even open a possibly hot DB.
+            self.peer.confirm(prior)
+
         def validate(records):
             check(records and records[0] == pack(vars(self.initial)), "anchor")
             memory = Ledger(self.initial)
@@ -164,10 +225,20 @@ class DurableLedger:
             if self.checkpoint and proposed:
                 self.checkpoint(proposed.phase + suffix)
 
+        def reserve():
+            checkpoint("_commit")
+            if self.peer is not None:
+                # Reserve before COMMIT. If the receipt is lost, the peer can
+                # be ahead. Further writes must wait for explicit reconciliation.
+                self.peer.confirm(prior, proposed)
+                checkpoint("_witnessed")
+
         try:
             data = pack(vars(proposed)) if proposed else None
-            self.store.transact(validate, data, lambda: checkpoint("_commit"))
+            self.store.transact(validate, data, reserve)
             checkpoint("_saved")
+            if self.peer is not None:
+                self.peer.confirm(proposed or prior)
         except (offline_store.sqlite3.Error, OSError, ValueError, TypeError, RecursionError):
             raise Rejected("anchor") from None
 
@@ -178,8 +249,12 @@ def reopen(device, checkpoint=None):
     initial = Mark.of(device.name, initial_bytes())
     binding = rules.digest(pack(["offline-v1", device.name, "rules",
                                  device.publisher.hex(), device.approver.hex()]))
+    if device.peer is not None:
+        check(device.peer.binding == binding, "witness")
+        # A witnessed database cannot be reopened as an ordinary D4 database.
+        binding = rules.digest(pack(["witness-v1", binding, device.peer.public.hex()]))
     store = offline_store.Store(device.root / "authority" / (device.name + ".sqlite"), binding)
-    return replace(device, ledger=DurableLedger(store, initial, checkpoint))
+    return replace(device, ledger=DurableLedger(store, initial, checkpoint, device.peer))
 
 
 class ParentChannel:
@@ -199,6 +274,7 @@ class Device:
     publisher: bytes
     approver: bytes
     ledger: Ledger | ParentChannel | DurableLedger | None
+    peer: Peer | None = None
 
     def path(self, name):
         check(self.name in ("A", "B") and name in ("AGENTS.md", "state.json", "before.bak", "witness.json"))
@@ -251,7 +327,8 @@ def fixture(body):
 
 
 @contextmanager
-def laboratory(*, persistent=False):
+def laboratory(*, persistent=False, witnessed=False):
+    persistent = persistent or witnessed
     # Keys are generated for this exercise only. Children receive public keys only.
     publisher = Ed25519PrivateKey.generate()
     approvals = {k: Ed25519PrivateKey.generate() for k in ("A", "B")}
@@ -268,6 +345,10 @@ def laboratory(*, persistent=False):
                             approvals[name].public_key().public_bytes_raw(), Ledger(Mark.of(name, initial)))
             if persistent:
                 device = reopen(device)
+                if witnessed:
+                    server = Witness(device.ledger.store.binding, device.ledger.initial)
+                    peer = Peer(server, server.key.public_key().public_bytes_raw(), server.binding)
+                    device = reopen(replace(device, peer=peer))
                 device.ledger.store.create(pack(vars(device.ledger.initial)))
             device.put("AGENTS.md", fixture(source), None)
             device.record(initial, None)
@@ -399,7 +480,8 @@ def worker(pipe, device, bundle, stop):
 def restart(device, bundle=None, stop=None, *, fresh=False):
     ctx = multiprocessing.get_context("spawn")
     parent, child = ctx.Pipe()
-    child_device = replace(device, ledger=None if fresh else ParentChannel(child))
+    peer = replace(device.peer, server=WitnessChannel(child)) if device.peer is not None else None
+    child_device = replace(device, ledger=None if fresh else ParentChannel(child), peer=peer)
     proc = ctx.Process(target=worker, args=(child, child_device, bundle, stop))
     proc.start()
     child.close()
@@ -409,6 +491,13 @@ def restart(device, bundle=None, stop=None, *, fresh=False):
             result = parent.recv()
             if not isinstance(result, tuple):
                 break
+            if len(result) == 3 and device.peer is not None:
+                try:
+                    answer = device.peer.server.respond(*result)
+                except (Rejected, OSError, EOFError):
+                    answer = None
+                parent.send(answer)
+                continue
             check(not fresh, "unexpected ledger request")
             prior, proposed = result
             try:
@@ -649,6 +738,54 @@ def persistence_demo():
     return results
 
 
+def witness_demo():
+    with laboratory(witnessed=True) as (machines, signer, keys):
+        a, b = machines.values()
+        packet = proposal(a, signer, keys)
+        paths = [a.path(name) for name in ("AGENTS.md", "before.bak", "state.json", "witness.json")]
+        paths.append(a.ledger.path)
+        snapshot = {}
+
+        def remember(position):
+            if position == "after":
+                snapshot.update((p, p.read_bytes()) for p in paths)
+
+        check(install(a, *packet, checkpoint=remember) == "accepted")
+        check(controller(a) == "idle")
+        # Test fixture only: rewind the entire device and its D4 database.
+        for path, data in snapshot.items():
+            path.write_bytes(data)
+        target = fingerprint(a)
+        denied(lambda: recover(reopen(a)), "anchor")
+        denied(lambda: install(reopen(a), *packet), "anchor")
+        check(controller(a) == "failed" and fingerprint(a) == target)
+        check(all(p.read_bytes() == saved for p, saved in snapshot.items()))
+        check(controller(b) == "idle" and b.read() == fixture(CUSTOM))
+
+    with laboratory(witnessed=True) as (machines, signer, keys):
+        a = machines["A"]
+        packet = proposal(a, signer, keys)
+        controller(a, packet, "after")
+        written = fingerprint(a)
+        a.peer.server.online = False
+        for op in (lambda: preview(a, packet[0]), lambda: install(a, *packet), lambda: recover(a)):
+            denied(op, "offline")
+        check(controller(a) == "failed" and fingerprint(a) == written)
+        a.peer.server.online = True
+        check(controller(a) == "restored" and a.read() == fixture(OLD))
+        fixed = fingerprint(a)
+        check(controller(a) == "idle" and fingerprint(a) == fixed)
+
+    with laboratory(witnessed=True) as (machines, signer, keys):
+        a = machines["A"]
+        controller(a, proposal(a, signer, keys), "accepted_witnessed")
+        written = fingerprint(a)
+        check(written[0] == fixture(NEW))
+        check(controller(a) == "failed" and fingerprint(a) == written)
+    return dict(joint_rollback="blocked", offline="blocked", reconnected="restored",
+                repeat="idle", interrupted_reservation="blocked", other_device_unchanged=True)
+
+
 def main():
     parser = versions.Parser(description=__doc__, allow_abbrev=False)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -666,7 +803,8 @@ def main():
         for name in args.case or CASES:
             output[name] = {"devices": device_demo, "rejection": rejection_demo,
                             "recovery": recovery_demo, "rollback": rollback_demo,
-                            "persistence": persistence_demo}[name]()
+                            "persistence": persistence_demo,
+                            "witness": witness_demo}[name]()
         if args.json:
             print(json.dumps(dict(demo=True, algorithm="Ed25519", cases=output), sort_keys=True))
         else:
@@ -682,6 +820,8 @@ def main():
                 print("双份旧快照和父进程登记后中断均已拦截，保留目标与现场。")
             if "persistence" in output:
                 print("独立记录已跨控制进程重启复核，事务提交前可按授权恢复，登记与本地状态不符时停写。")
+            if "witness" in output:
+                print("设备和数据库同步回退、失联和见证登记中断均停写。复联后按最新核验结果恢复。")
     except Exception:
         print("演练未通过，请检查隔离环境及可选依赖。", file=sys.stderr)
         return 2

@@ -71,6 +71,9 @@ class Exercise(unittest.TestCase):
         self.assertEqual(results["persistence"], {
             "clean_exit": "accepted", "before": "unchanged", "after": "restored",
             "accepted_commit": "restored", "accepted_saved": "blocked", "settled": "idle"})
+        self.assertEqual(results["witness"], {
+            "joint_rollback": "blocked", "offline": "blocked", "reconnected": "restored",
+            "repeat": "idle", "interrupted_reservation": "blocked", "other_device_unchanged": True})
         expected = {"before": "unchanged", "after": "restored", "edited": "preserved",
                     "backup": "bad_backup", "no_undo": "not_authorized"}
         self.assertEqual(set(results["recovery"]), set(expected))
@@ -520,6 +523,197 @@ class ReopenedLedger(unittest.TestCase):
             self.assertEqual(demo.controller(a), "not_authorized")
             self.assertEqual(demo.controller(a), "idle")
             self.assertEqual(demo.fingerprint(a), written)
+
+
+@unittest.skipUnless(demo.Ed25519PrivateKey is not None and
+                     hasattr(demo.Ed25519PublicKey, "public_bytes_raw"),
+                     "optional Ed25519 public_bytes_raw unavailable")
+class WitnessedRecovery(unittest.TestCase):
+    def setUp(self):
+        lab = demo.laboratory(witnessed=True)
+        machines, signer, keys = lab.__enter__()
+        self.addCleanup(lab.__exit__, None, None, None)
+        self.a, self.b = machines["A"], machines["B"]
+        self.packet, self.auth = demo.proposal(self.a, signer, keys)
+        self.other = self.image(self.b)
+
+    @staticmethod
+    def image(device):
+        files = [device.path(name) for name in
+                 ("AGENTS.md", "before.bak", "state.json", "witness.json")]
+        result = {}
+        for path in files + [device.ledger.path]:
+            if path.exists():
+                info = path.stat()
+                result[path] = (path.read_bytes(), info.st_ino, info.st_mtime_ns)
+            else:
+                result[path] = None
+        return result
+
+    @staticmethod
+    def replay(image):
+        # Restore only the five local files. The independent witness stays current.
+        for path, saved in image.items():
+            if saved is None:
+                path.unlink(missing_ok=True)
+            else:
+                path.write_bytes(saved[0])
+
+    def assert_stopped(self):
+        expected = self.image(self.a)
+        for op, args in ((demo.preview, (self.packet,)), (demo.install, (self.packet, self.auth)),
+                         (demo.recover, ())):
+            with self.subTest(operation=op.__name__):
+                with self.assertRaises(demo.Rejected):
+                    op(demo.reopen(self.a), *args)
+                self.assertEqual(self.image(self.a), expected)
+        self.assertEqual(demo.controller(self.a), "failed")
+        self.assertEqual(self.image(self.a), expected)
+        self.assertEqual(demo.preview(demo.reopen(self.b), self.packet), ("conflict", None))
+        self.assertEqual(demo.recover(demo.reopen(self.b)), "idle")
+        self.assertEqual(self.image(self.b), self.other)
+
+    def check_rollback(self, phase):
+        snapshots = {"initial": self.image(self.a)}
+
+        def capture(point):
+            if point in ("before", "after"):
+                snapshots[point] = self.image(self.a)
+            if phase == "paused" and point == "after":
+                raise InterruptedError
+
+        if phase == "accepted":
+            self.assertEqual(demo.install(self.a, self.packet, self.auth, checkpoint=capture), "accepted")
+        else:
+            with self.assertRaises(InterruptedError):
+                demo.install(self.a, self.packet, self.auth, checkpoint=capture)
+            self.assertEqual(demo.recover(self.a), "restored")
+        self.assertEqual(self.a.state()[0]["phase"], phase)
+        current = self.image(self.a)
+        for point in ("initial", "before", "after"):
+            with self.subTest(snapshot=point):
+                self.replay(snapshots[point])
+                self.assert_stopped()
+
+        self.replay(current)
+        self.assertEqual(demo.controller(self.a), "idle")
+        if phase == "accepted":
+            self.assertEqual(demo.preview(demo.reopen(self.a), self.packet), ("same", None))
+        else:
+            with self.assertRaisesRegex(demo.Rejected, "paused"):
+                demo.install(demo.reopen(self.a), self.packet, self.auth)
+
+    def test_full_local_rollback_after_acceptance(self):
+        self.check_rollback("accepted")
+
+    def test_full_local_rollback_after_pause(self):
+        self.check_rollback("paused")
+
+    def check_reconnect(self, edit):
+        self.a.peer.server.online = False
+        self.assert_stopped()
+        self.a.peer.server.online = True
+
+        def interrupt(point):
+            if point == "after":
+                raise InterruptedError
+
+        with self.assertRaises(InterruptedError):
+            demo.install(self.a, self.packet, self.auth, checkpoint=interrupt)
+        self.assertEqual(self.a.read(), demo.fixture(demo.NEW))
+        self.a.peer.server.online = False
+        if edit:
+            self.a.put("AGENTS.md", self.a.read() + b"later notes\r\n", self.a.read())
+        written = demo.fingerprint(self.a)
+        self.assert_stopped()
+        self.a.peer.server.online = True
+        self.assertEqual(demo.controller(self.a), "preserved" if edit else "restored")
+        self.assertEqual(demo.controller(self.a), "idle")
+        if edit:
+            self.assertEqual(demo.fingerprint(self.a), written)
+        else:
+            self.assertEqual(self.a.read(), demo.fixture(demo.OLD))
+        self.assertEqual(self.a.state()[0]["phase"], "paused")
+        self.assertEqual(self.image(self.b), self.other)
+
+    def test_reconnect_allows_authorized_recovery(self):
+        self.check_reconnect(edit=False)
+
+    def test_reconnect_preserves_intervening_edit(self):
+        self.check_reconnect(edit=True)
+
+    def test_stale_forged_wrong_scope_and_late_receipts(self):
+        peer = self.a.peer
+        server = peer.server
+        old = server.respond("old", server.ledger.current, None)
+        original = self.image(self.a)
+
+        def wrong_scope(nonce, prior, proposed):
+            return demo.signed(server.key, demo.receipt(self.b.peer.binding, nonce, prior, proposed))
+
+        def wrong_key(nonce, prior, proposed):
+            return demo.signed(self.b.peer.server.key, demo.receipt(peer.binding, nonce, prior, proposed))
+
+        for respond in (lambda *args: old, wrong_scope, wrong_key, lambda *args: {"body": {}}):
+            with patch.object(server, "respond", side_effect=respond):
+                with self.assertRaises(demo.Rejected):
+                    demo.install(self.a, self.packet, self.auth)
+                self.assertEqual(self.image(self.a), original)
+        with patch.object(demo.time, "monotonic", side_effect=[0, demo.REPLY_LIMIT + 1]):
+            with self.assertRaisesRegex(demo.Rejected, "offline"):
+                demo.recover(self.a)
+        self.assertEqual(self.image(self.a), original)
+
+    def test_offline_never_opens_sqlite_or_uses_cached_result(self):
+        self.assertEqual(demo.preview(self.a, self.packet)[0], "upgrade")
+        self.a.peer.server.online = False
+        with patch.object(demo.offline_store.Store, "_connect", side_effect=AssertionError):
+            for op in (lambda: demo.install(self.a, self.packet, self.auth),
+                       lambda: demo.recover(self.a), lambda: demo.preview(self.a, self.packet)):
+                with self.assertRaisesRegex(demo.Rejected, "offline"):
+                    op()
+        self.assertIsNone(self.a.read("before.bak"))
+
+    def test_lost_acceptance_receipt_keeps_target_and_blocks_retry(self):
+        server = self.a.peer.server
+        send = server.respond
+
+        def drop(nonce, prior, proposed):
+            reply = send(nonce, prior, proposed)
+            if proposed and proposed.phase == "accepted":
+                raise TimeoutError
+            return reply
+
+        with patch.object(server, "respond", side_effect=drop):
+            with self.assertRaisesRegex(demo.Rejected, "offline"):
+                demo.install(self.a, self.packet, self.auth)
+        self.assertEqual(self.a.read(), demo.fixture(demo.NEW))
+        self.assertEqual(server.ledger.current.phase, "accepted")
+        self.assertEqual(json.loads(self.a.read("state.json"))["phase"], "prepared")
+        self.assert_stopped()
+
+    def test_disconnect_after_prepare_requires_fresh_check(self):
+        original = demo.fingerprint(self.a)
+
+        def offline(position):
+            if position == "before":
+                self.a.peer.server.online = False
+
+        with self.assertRaisesRegex(demo.Rejected, "offline"):
+            demo.install(self.a, self.packet, self.auth, checkpoint=offline)
+        self.assertEqual(demo.fingerprint(self.a), original)
+        self.assert_stopped()
+        self.a.peer.server.online = True
+        self.assertEqual(demo.controller(self.a), "unchanged")
+        self.assertEqual(demo.fingerprint(self.a), original)
+
+    def test_reopen_cannot_drop_witness_or_change_pin(self):
+        original = self.image(self.a)
+        wrong = demo.replace(self.a.peer, public=self.b.peer.public)
+        for peer in (None, wrong, self.b.peer):
+            with self.assertRaises(demo.Rejected):
+                demo.recover(demo.reopen(demo.replace(self.a, peer=peer)))
+            self.assertEqual(self.image(self.a), original)
 
 
 if __name__ == "__main__":
