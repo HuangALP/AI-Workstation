@@ -107,6 +107,7 @@
 
 # Optional offline exercise only. No keys or device state.
 !/tools/offline_demo.py
+!/tools/offline_store.py
 !/tests/test_offline_demo.py
 !/docs/offline-demo.md
 

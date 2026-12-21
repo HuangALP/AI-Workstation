@@ -68,6 +68,9 @@ class Exercise(unittest.TestCase):
         self.assertGreaterEqual(len(results["rejection"]["rejected"]), 20)
         self.assertEqual(results["rollback"], dict(pair="blocked", interrupted_commit="blocked",
                                                    other_device_unchanged=True, target_preserved=True))
+        self.assertEqual(results["persistence"], {
+            "clean_exit": "accepted", "before": "unchanged", "after": "restored",
+            "accepted_commit": "restored", "accepted_saved": "blocked", "settled": "idle"})
         expected = {"before": "unchanged", "after": "restored", "edited": "preserved",
                     "backup": "bad_backup", "no_undo": "not_authorized"}
         self.assertEqual(set(results["recovery"]), set(expected))
@@ -359,6 +362,164 @@ class DeviceRollback(unittest.TestCase):
         for stale in ("prepared", "initial"):
             with self.subTest(stale=stale):
                 self.exercise("paused", stale)
+
+
+@unittest.skipUnless(demo.Ed25519PrivateKey is not None and
+                     hasattr(demo.Ed25519PublicKey, "public_bytes_raw"),
+                     "optional Ed25519 public_bytes_raw unavailable")
+class ReopenedLedger(unittest.TestCase):
+    def setUp(self):
+        lab = demo.laboratory(persistent=True)
+        machines, signer, keys = lab.__enter__()
+        self.addCleanup(lab.__exit__, None, None, None)
+        self.a, self.b = machines["A"], machines["B"]
+        self.packet, self.auth = demo.proposal(self.a, signer, keys)
+        self.db = self.a.ledger.path
+        self.assertNotEqual(self.db, self.b.ledger.path)
+        self.other = self.evidence(self.b)
+
+    @staticmethod
+    def evidence(device):
+        db = device.ledger.path
+        return (demo.fingerprint(device), DeviceRollback.pair(device), device.read("before.bak"),
+                db.read_bytes() if db.exists() else None)
+
+    def assert_blocked(self):
+        expected = self.evidence(self.a)
+        for op, args in ((demo.recover, ()), (demo.preview, (self.packet,)),
+                         (demo.install, (self.packet, self.auth)), (demo.recover, ())):
+            with self.subTest(operation=op.__name__):
+                with self.assertRaises(demo.Rejected):
+                    op(demo.reopen(self.a), *args)
+                self.assertEqual(self.evidence(self.a), expected)
+                self.assertEqual(self.evidence(self.b), self.other)
+        other = demo.reopen(self.b)
+        self.assertEqual(demo.preview(other, self.packet), ("conflict", None))
+        self.assertEqual(demo.recover(other), "idle")
+        self.assertEqual(self.evidence(other), self.other)
+
+    def test_initial_state_cannot_reseed_missing_or_empty_ledger(self):
+        self.db.unlink()
+        self.assert_blocked()
+        self.assertFalse(self.db.exists())
+        self.db.touch()
+        self.assert_blocked()
+        self.assertEqual(self.db.read_bytes(), b"")
+
+    def test_missing_or_damaged_ledger_during_recovery(self):
+        def stop(point):
+            if point == "after":
+                raise InterruptedError
+
+        with self.assertRaises(InterruptedError):
+            demo.install(self.a, self.packet, self.auth, checkpoint=stop)
+        self.assertEqual(self.a.read("before.bak"), demo.fixture(demo.OLD))
+        self.assertEqual(self.a.read(), demo.fixture(demo.NEW))
+        saved = self.db.read_bytes()
+        self.db.unlink()
+        self.assert_blocked()
+        self.assertFalse(self.db.exists())
+        self.db.write_bytes(b"damaged")
+        self.assert_blocked()
+        self.db.write_bytes(saved)
+        reopened = demo.reopen(self.a)
+        self.assertIsNot(reopened.ledger, self.a.ledger)
+        self.assertEqual(demo.recover(reopened), "restored")
+        self.assertEqual(demo.recover(demo.reopen(reopened)), "idle")
+        self.assertEqual(reopened.read(), demo.fixture(demo.OLD))
+
+    def test_other_device_or_other_lab_at_same_initial_state(self):
+        saved = self.db.read_bytes()
+        self.db.write_bytes(self.b.ledger.path.read_bytes())
+        self.assert_blocked()
+        with demo.laboratory(persistent=True) as (machines, _, _):
+            foreign = machines["A"]
+            self.assertEqual(DeviceRollback.pair(self.a), DeviceRollback.pair(foreign))
+            self.db.write_bytes(foreign.ledger.path.read_bytes())
+            self.assert_blocked()
+        self.db.write_bytes(saved)
+        self.assertEqual(demo.preview(demo.reopen(self.a), self.packet)[0], "upgrade")
+
+    def test_stale_pair_after_acceptance_and_later_edit(self):
+        prepared = {}
+
+        def capture(point):
+            if point == "before":
+                prepared.update(DeviceRollback.pair(self.a))
+
+        self.assertEqual(demo.install(self.a, self.packet, self.auth, checkpoint=capture), "accepted")
+        current = DeviceRollback.pair(self.a)
+        written = self.a.read()
+        DeviceRollback.replace_pair(self.a, prepared)
+        self.assert_blocked()
+        edited = written + b"later notes\r\n"
+        self.a.put("AGENTS.md", edited, written)
+        self.assert_blocked()
+        DeviceRollback.replace_pair(self.a, current)
+        self.assertEqual(demo.recover(demo.reopen(self.a)), "idle")
+        self.assertEqual(self.a.read(), edited)
+        self.assertEqual(self.a.read("before.bak"), demo.fixture(demo.OLD))
+
+    def test_stale_database_cannot_replace_current_evidence(self):
+        initial = self.db.read_bytes()
+        self.assertEqual(demo.controller(self.a, (self.packet, self.auth)), "accepted")
+        current = self.db.read_bytes()
+        self.db.write_bytes(initial)
+        self.assert_blocked()
+        self.db.write_bytes(current)
+        self.assertEqual(demo.controller(self.a), "idle")
+        self.assertEqual(demo.preview(demo.reopen(self.a), self.packet), ("same", None))
+
+    def test_recovery_interrupted_before_pause_commit(self):
+        demo.controller(self.a, (self.packet, self.auth), "after")
+        demo.controller(self.a, stop="paused_commit")
+        restored = demo.fingerprint(self.a)
+        self.assertEqual(restored[0], demo.fixture(demo.OLD))
+        self.assertEqual(demo.controller(self.a), "unchanged")
+        self.assertEqual(demo.controller(self.a), "idle")
+        self.assertEqual(demo.fingerprint(self.a), restored)
+        with self.assertRaisesRegex(demo.Rejected, "paused"):
+            demo.install(demo.reopen(self.a), self.packet, self.auth)
+
+    def test_logical_damage_and_writer_contention(self):
+        import sqlite3
+        from contextlib import closing
+        with closing(sqlite3.connect(self.db)) as db:
+            db.execute("BEGIN EXCLUSIVE")
+            self.assert_blocked()
+            db.rollback()
+            self.assertEqual(demo.recover(demo.reopen(self.a)), "idle")
+            db.execute("UPDATE marks SET checksum=?", ("0" * 64,))
+            db.commit()
+        self.assert_blocked()
+
+    def test_linked_database_or_journal(self):
+        for file in (self.db, self.db.with_name(self.db.name + "-journal")):
+            with self.subTest(kind=file.suffix):
+                if file == self.db:
+                    alias = self.a.root / "linked"
+                    os.link(file, alias)
+                else:
+                    alias = file
+                    os.link(self.b.ledger.path, alias)
+                try:
+                    if file == self.db:
+                        self.assert_blocked()
+                    else:
+                        with self.assertRaises(demo.Rejected):
+                            demo.recover(demo.reopen(self.a))
+                        self.assertEqual(self.evidence(self.b), self.other)
+                finally:
+                    alias.unlink()
+
+    def test_denied_undo_survives_controller_restart(self):
+        with demo.laboratory(persistent=True) as (machines, signer, keys):
+            a = machines["A"]
+            demo.controller(a, demo.proposal(a, signer, keys, undo=False), "after")
+            written = demo.fingerprint(a)
+            self.assertEqual(demo.controller(a), "not_authorized")
+            self.assertEqual(demo.controller(a), "idle")
+            self.assertEqual(demo.fingerprint(a), written)
 
 
 if __name__ == "__main__":

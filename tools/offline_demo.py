@@ -13,6 +13,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import devices
 import health
+import offline_store
 import rules
 import versions
 
@@ -30,7 +31,7 @@ TARGET = "b" * 40
 PREFIX = b"\xef\xbb\xbf# Local notes\r\n"
 SUFFIX = b"Local footer\r\n"
 SOURCE = versions.FILES["rules"]
-CASES = ("devices", "rejection", "recovery", "rollback")
+CASES = ("devices", "rejection", "recovery", "rollback", "persistence")
 
 
 class Rejected(Exception):
@@ -133,6 +134,54 @@ class Ledger:
             self.accepted = proposed
 
 
+def initial_bytes():
+    return pack(dict(phase="initial", floor=1, bundle=None))
+
+
+@dataclass(frozen=True)
+class DurableLedger:
+    store: offline_store.Store
+    initial: Mark
+    checkpoint: object = None
+
+    @property
+    def path(self):
+        return self.store.path
+
+    def confirm(self, prior, proposed=None):
+        # No cached high-water mark. Rebuild from the trusted log under the
+        # same transaction that compares the prior and advances the phase.
+        def validate(records):
+            check(records and records[0] == pack(vars(self.initial)), "anchor")
+            memory = Ledger(self.initial)
+            for raw in records[1:]:
+                mark = Mark(**json.loads(raw, object_pairs_hook=health._unique))
+                check(type(mark.floor) is int and pack(vars(mark)) == raw, "anchor")
+                memory.confirm(memory.current, mark)
+            memory.confirm(prior, proposed)
+
+        def checkpoint(suffix):
+            if self.checkpoint and proposed:
+                self.checkpoint(proposed.phase + suffix)
+
+        try:
+            data = pack(vars(proposed)) if proposed else None
+            self.store.transact(validate, data, lambda: checkpoint("_commit"))
+            checkpoint("_saved")
+        except (offline_store.sqlite3.Error, OSError, ValueError, TypeError, RecursionError):
+            raise Rejected("anchor") from None
+
+
+def reopen(device, checkpoint=None):
+    # Public keys are pinned by the exercise harness, never learned from the database.
+    check(device.name in ("A", "B"), "anchor")
+    initial = Mark.of(device.name, initial_bytes())
+    binding = rules.digest(pack(["offline-v1", device.name, "rules",
+                                 device.publisher.hex(), device.approver.hex()]))
+    store = offline_store.Store(device.root / "authority" / (device.name + ".sqlite"), binding)
+    return replace(device, ledger=DurableLedger(store, initial, checkpoint))
+
+
 class ParentChannel:
     """A spawned worker cannot treat a stale copy of the parent's ledger as current."""
     def __init__(self, pipe):
@@ -149,7 +198,7 @@ class Device:
     name: str
     publisher: bytes
     approver: bytes
-    ledger: Ledger | ParentChannel
+    ledger: Ledger | ParentChannel | DurableLedger | None
 
     def path(self, name):
         check(self.name in ("A", "B") and name in ("AGENTS.md", "state.json", "before.bak", "witness.json"))
@@ -202,19 +251,24 @@ def fixture(body):
 
 
 @contextmanager
-def laboratory():
+def laboratory(*, persistent=False):
     # Keys are generated for this exercise only. Children receive public keys only.
     publisher = Ed25519PrivateKey.generate()
     approvals = {k: Ed25519PrivateKey.generate() for k in ("A", "B")}
     with tempfile.TemporaryDirectory(prefix="rules-demo-") as directory:
         root = Path(directory)
         health._path(root / "check")
+        if persistent:
+            (root / "authority").mkdir()
         machines = {}
         for name, source in (("A", OLD), ("B", CUSTOM)):
             (root / name).mkdir()
-            initial = pack(dict(phase="initial", floor=1, bundle=None))
+            initial = initial_bytes()
             device = Device(root, name, publisher.public_key().public_bytes_raw(),
                             approvals[name].public_key().public_bytes_raw(), Ledger(Mark.of(name, initial)))
+            if persistent:
+                device = reopen(device)
+                device.ledger.store.create(pack(vars(device.ledger.initial)))
             device.put("AGENTS.md", fixture(source), None)
             device.record(initial, None)
             machines[name] = device
@@ -328,10 +382,13 @@ def worker(pipe, device, bundle, stop):
             pipe.send(position)
             pipe.recv()  # Parent terminates this process at a precise boundary.
     try:
-        if stop:
+        if device.ledger is None:
+            device = reopen(device, checkpoint)
+        if bundle is not None:
             result = install(device, *bundle, checkpoint=checkpoint)
         else:
             result = recover(device)
+        checkpoint("settled")
         pipe.send(result)
     except Exception:
         pipe.send("failed")
@@ -339,10 +396,10 @@ def worker(pipe, device, bundle, stop):
         pipe.close()
 
 
-def restart(device, bundle=None, stop=None):
+def restart(device, bundle=None, stop=None, *, fresh=False):
     ctx = multiprocessing.get_context("spawn")
     parent, child = ctx.Pipe()
-    child_device = replace(device, ledger=ParentChannel(child))
+    child_device = replace(device, ledger=None if fresh else ParentChannel(child))
     proc = ctx.Process(target=worker, args=(child, child_device, bundle, stop))
     proc.start()
     child.close()
@@ -352,6 +409,7 @@ def restart(device, bundle=None, stop=None):
             result = parent.recv()
             if not isinstance(result, tuple):
                 break
+            check(not fresh, "unexpected ledger request")
             prior, proposed = result
             try:
                 device.ledger.confirm(prior, proposed)
@@ -548,6 +606,49 @@ def rollback_demo():
                 other_device_unchanged=True)
 
 
+def controller(device, bundle=None, stop=None):
+    """Launch a fresh ledger owner with no in-memory marks or signing keys."""
+    check(isinstance(device.ledger, DurableLedger), "anchor")
+    return restart(device, bundle, stop, fresh=True)
+
+
+def persistence_demo():
+    results = {}
+    with laboratory(persistent=True) as (machines, signer, keys):
+        a, b = machines.values()
+        packet = proposal(a, signer, keys)
+        other = fingerprint(b)
+        check(controller(a, packet) == "accepted")
+        final = fingerprint(a)
+        check(final[0] == fixture(NEW) and controller(a) == "idle")
+        check(preview(reopen(a), packet[0]) == ("same", None))
+        check(controller(b) == "idle" and fingerprint(b) == other)
+        results["clean_exit"] = "accepted"
+
+    for stop, expected in (("before", "unchanged"), ("after", "restored"),
+                           ("accepted_commit", "restored"), ("accepted_saved", "blocked"),
+                           ("settled", "idle")):
+        with laboratory(persistent=True) as (machines, signer, keys):
+            a = machines["A"]
+            original = fingerprint(a)
+            controller(a, proposal(a, signer, keys), stop)
+            interrupted = fingerprint(a)
+            if stop == "before":
+                check(interrupted == original)
+            else:
+                check(interrupted[0] == fixture(NEW))
+            if expected == "blocked":
+                denied(lambda: recover(reopen(a)), "anchor")
+                check(controller(a) == "failed" and fingerprint(a) == interrupted)
+            else:
+                check(controller(a) == expected)
+                fixed = fingerprint(a)
+                check(fixed[0] == (fixture(NEW) if stop == "settled" else original[0]))
+                check(controller(a) == "idle" and fingerprint(a) == fixed)
+            results[stop] = expected
+    return results
+
+
 def main():
     parser = versions.Parser(description=__doc__, allow_abbrev=False)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -564,7 +665,8 @@ def main():
         output = {}
         for name in args.case or CASES:
             output[name] = {"devices": device_demo, "rejection": rejection_demo,
-                            "recovery": recovery_demo, "rollback": rollback_demo}[name]()
+                            "recovery": recovery_demo, "rollback": rollback_demo,
+                            "persistence": persistence_demo}[name]()
         if args.json:
             print(json.dumps(dict(demo=True, algorithm="Ed25519", cases=output), sort_keys=True))
         else:
@@ -578,6 +680,8 @@ def main():
                 print("五次强制终止均已验证二次恢复无写入、失败版本暂停和旧版本拒绝。")
             if "rollback" in output:
                 print("双份旧快照和父进程登记后中断均已拦截，保留目标与现场。")
+            if "persistence" in output:
+                print("独立记录已跨控制进程重启复核，事务提交前可按授权恢复，登记与本地状态不符时停写。")
     except Exception:
         print("演练未通过，请检查隔离环境及可选依赖。", file=sys.stderr)
         return 2
