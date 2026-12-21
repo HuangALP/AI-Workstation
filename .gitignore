@@ -92,6 +92,9 @@
 !/tools/coordination.py
 !/tools/notices.py
 !/tools/device_status.py
+!/tools/team_shared.py
+!/docs/team-shared.md
+!/tests/test_team_shared.py
 !/tests/test_device_status.py
 !/docs/device-status.md
 !/tests/test_notices.py
@@ -134,3 +137,10 @@
 !/examples/session-directory/template.html
 !/examples/session-directory/test.cjs
 !/examples/session-directory/README.md
+!/adapters/windows/atlas/mobile/team.go
+!/adapters/windows/atlas/mobile/team_other.go
+!/adapters/windows/atlas/mobile/team_test.go
+!/adapters/windows/atlas/mobile/team_windows.go
+!/adapters/windows/atlas/atlas_directory.py
+!/adapters/windows/atlas/directory.js
+!/adapters/windows/atlas/test_directory.py

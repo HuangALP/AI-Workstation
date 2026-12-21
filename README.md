@@ -26,7 +26,7 @@
 
 只更新规则、不动技能时用[仅规则指南](docs/rules.md)。需要安装三助手、共享工具和看板时，另用 [Windows 完整部署提示](adapters/windows/PROMPT.md)。
 
-已安装 Windows 工作站时，可用 [Atlas 单独升级提示词](adapters/windows/ATLAS-UPGRADE.md) 更新协作梗概、任务树、时间线与手机和平板入口。保留本机数据和原有设备配对。
+已安装 Windows 工作站时，可用 [Atlas 单独升级提示词](adapters/windows/ATLAS-UPGRADE.md) 更新协作梗概、任务树、时间线与手机和平板入口。保留本机数据和原有设备配对。手机通讯录只使用[独立的最小共享名册](docs/team-shared.md)。
 
 ## 工作站健康与版本管理
 

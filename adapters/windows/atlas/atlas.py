@@ -6,10 +6,12 @@ from history import HERE, collect, safe
 def encode(obj):
     return json.dumps(obj,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c').replace('>',r'\u003e').replace('&',r'\u0026')
 
-def render(obj):
+def render(obj,desktop=False):
     source=(HERE/'index.html').read_text(encoding='utf8')
     for tag,name in [('__BOARD_STYLE__','board.css'),('__BOARD__','board.js'),('__INSIGHTS__','insights.js')]:
         source=source.replace(tag,(HERE/name).read_text(encoding='utf8'))
+    if desktop:
+        source=source.replace('/*TEAM_MODULE*/null',(HERE/'directory.js').read_text(encoding='utf8'))
     return source.replace('__LANGUAGE__',(HERE/'language.js').read_text(encoding='utf8')+'\n'+(HERE/'localize.js').read_text(encoding='utf8')).replace('__ATLAS_DATA__',encode(obj))
 
 TOPICS=[
@@ -43,6 +45,9 @@ def snapshot():
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
     def do_GET(self):
+        import atlas_directory as directory
+        if self.path == self.server.prefix+'directory-data':
+            return directory.serve(self)
         if self.headers.get('Host')!=self.server.host or self.path not in (self.server.prefix,self.server.prefix+'history',self.server.prefix+'health'):
             return self.send_error(404)
         if self.headers.get('Sec-Fetch-Site') not in (None,'same-origin','none'):return self.send_error(403)
@@ -54,7 +59,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         is_json=self.path.endswith('/history')
         data=self.server.monitor.get()
-        content=(encode(data) if is_json else render(data)).encode('utf8')
+        content=(encode(data) if is_json else render(data,desktop=directory.allowed(self))).encode('utf8')
         self.send_response(200)
         for k,v in {'Content-Type':('application/json' if is_json else 'text/html')+'; charset=utf-8','Cache-Control':'private, no-store','X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Length':str(len(content))}.items():self.send_header(k,v)
         self.end_headers()

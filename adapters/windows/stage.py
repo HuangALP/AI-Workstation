@@ -32,6 +32,7 @@ def files(home, local, parts):
             add('tools/ok-use/'+name,kit/'ok-use')
     if 'atlas' in parts:
         for name in ('atlas.py','history.py','start.py','monitor.py','mobile_access.py',
+                     'atlas_directory.py','directory.js','test_directory.py',
                      'board.py','board.js','board.css','test_board.py','board_test.cjs',
                      'autotrack.py','test_tracking.py','task_events.py','test_task_events.py','test_mobile_access.py',
                      'Pair Tablet.cmd','Unpair Tablet.cmd','Pair Shadowrocket.cmd','Unpair Shadowrocket.cmd',
@@ -42,6 +43,7 @@ def files(home, local, parts):
         add('skills/atlas-status/SKILL.md',home/'.codex/skills/atlas-status')
     if 'mobile' in parts:
         for name in ('main.go','main_test.go','page.go','compact.go','compact.html','compact_test.go',
+                     'team.go','team_windows.go','team_other.go','team_test.go',
                      'timeline.go','timeline_test.go','browser_test.cjs','go.sum','go.mod'):
             add('atlas/mobile/'+name,atlas/'mobile')
     return entries

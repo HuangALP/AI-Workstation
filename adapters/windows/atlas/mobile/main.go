@@ -71,6 +71,7 @@ type tabletBinding struct {
 }
 type dashboard struct {
 	versions versionCache
+	roster   teamCache
 	dir      string
 	identify func(*http.Request) string
 	mu       sync.Mutex
@@ -150,6 +151,10 @@ func (d *dashboard) paired(w http.ResponseWriter, r *http.Request, phone string)
 	}
 	if phone == "" {
 		http.Error(w, "无法确认设备身份，请检查 Tailscale 已连接并使用相同账号。", 403)
+		return false
+	}
+	if r.RequestURI == "/team" && !teamPhone(d.dir, b, phone) {
+		http.Error(w, "仅限已配对的本人手机。", http.StatusForbidden)
 		return false
 	}
 	secondary := b.Phone != "" && phone != b.Phone
@@ -252,7 +257,7 @@ func (d *dashboard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
-	if !(r.Method == "GET" && (r.RequestURI == "/" || r.RequestURI == "/changes") || r.Method == "POST" && r.RequestURI == "/pair") {
+	if !(r.Method == "GET" && (r.RequestURI == "/" || r.RequestURI == "/changes" || r.RequestURI == "/team") || r.Method == "POST" && r.RequestURI == "/pair") {
 		http.Error(w, "此地址无法打开，请返回 Atlas 首页。", 404)
 		return
 	}
@@ -262,7 +267,16 @@ func (d *dashboard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "无法验证请求来源。请在 Safari 或 Chrome 中重新打开 Atlas 首页，刷新后再试。", 403)
 		return
 	}
+	if r.RequestURI == "/team" && (r.Header.Get("X-Atlas-Team") != "1" || len(r.Header.Values("X-Atlas-Team")) != 1 || len(r.Header.Values("Origin")) > 1 || len(r.Header.Values("Sec-Fetch-Site")) > 1) {
+		http.Error(w, "请从手机看板查看通讯录。", http.StatusForbidden)
+		return
+	}
 	if !d.paired(w, r, d.identify(r)) {
+		return
+	}
+	if r.RequestURI == "/team" {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		_ = json.NewEncoder(w).Encode(d.roster.load(filepath.Dir(d.dir), time.Now()))
 		return
 	}
 	d.compact(w, r)

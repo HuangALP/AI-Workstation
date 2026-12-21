@@ -35,6 +35,20 @@ select.grow{flex:1}.piece{padding:12px 0}.piece+.piece{border-top:1px solid #e5e
 details summary{font-weight:600}.step summary{font-size:13px;padding:4px 0}.rail summary{overflow-wrap:anywhere}
 .next{font-weight:550;color:#126960!important}.report b{color:#136459}.report p{margin:4px 0 10px;font-size:14px;overflow-wrap:anywhere}.report p:last-child{margin:0}
 .label h2{margin:12px 0}.label>button{flex-shrink:0}.mini{font-size:13px;color:#536770;margin:6px 0 10px}
+nav button{white-space:nowrap;min-width:0}
+#roster .roFilters,#roster .roHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#roster .roFilters{flex-wrap:nowrap;margin:12px 0 0}
+#roster select{flex:1;width:0;min-height:44px}
+#roster input{width:100%;min-width:0;min-height:44px;background:#f4f7f8;color:inherit;border:1px solid #d7e1df;border-radius:12px;font:inherit;font-size:16px;padding:8px 12px;margin-top:10px}
+#roster .roHead h3{flex:1 1 95px}
+#roster summary,#roster h2{color:#11645c}
+#roster summary{min-height:44px;padding:12px 0 4px;font-weight:600}
+#roster .roWarn{color:#8c510a}
+#roster p{overflow-wrap:anywhere;font-size:14px;margin-top:6px;color:#435860}
+#roster #roLang{padding:0 12px}
+#roster :focus-visible{outline:2px solid #11645c;outline-offset:2px}
+@media(max-width:360px){nav button{font-size:13px;padding:0}}
+@media print{#roster{display:none}}
 </style></head>
 <body><main>
 <header><b><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="9" fill="#126960"/><path d="M6 22l9-16 9 16h-4l-5-9-5 9zm7 0 2-4 2 4z" fill="white"/></svg>Atlas</b><div class="label"><small id="clock">正在连接</small><button id="refresh">刷新</button></div></header>
@@ -70,7 +84,7 @@ function card(parent,p){
  if(p.Updated)add(x,'small','任务更新于 '+stamp(p.Updated));
 }
 let tab=0,projectKey='',period=7,kind='',limit=14;
-const opened=new Set(),tabs=['概览','协作','任务树','时间线'];
+const opened=new Set(),tabs=['概览','协作','任务树','时间线','通讯录'];
 const projectList=s=>Object.values(s.Projects).sort((a,b)=>b.Updated-a.Updated);
 const steps=p=>p.Steps||[];
 const openStep=t=>t.Status!=='accepted';
@@ -80,7 +94,8 @@ function jump(parent,label,k){
  b.onclick=()=>switchTo(k);
 }
 function switchTo(k){
- tab=k;limit=14;kind='';projectKey='';render(state);window.scrollTo(0,0)
+ if(tab===4&&k!==4){leaveRoster();setTimeout(()=>{if(state)health();update()},0)}
+ tab=k;limit=14;kind='';projectKey='';render(state);window.scrollTo(0,0);if(k===4)refreshRoster()
 }
 function toggle(parent,key,title,initial=false){
  const x=add(parent,'details');
@@ -237,10 +252,121 @@ function timeline(parent,s){
  add(parent,'p','最新在前。会话主题按关键词归纳，回复和文件操作不计作验收。','hint');
  flow(parent,within.filter(e=>!kind||kind===e.Type));
 }
+// Keep directory data separate from the task stream, storage and URLs.
+let bilingual=false, request=null, rosterData=null, rosterAccess='', rosterError=false;
+const tr=(zh,en)=>bilingual?zh+' · '+en:zh;
+const keyOf=s=>s.normalize('NFKC').toUpperCase().toLowerCase().replace(/\s+/gu,'');
+const deviceLabel=k=>k==='work'?tr('工作端','Work'):tr('个人端','Personal');
+function leaveRoster(){
+ if(request)request.abort();
+ request=null;rosterData=null;rosterAccess='';rosterError=false;
+ button.disabled=false;button.textContent='刷新';clock.hidden=false;
+}
+function makeRoster(){
+ const pane=el('section');pane.id='roster';view.replaceChildren(pane);
+ const head=add(pane,'div',undefined,'label');
+ add(head,'h2',tr('团队通讯录','Directory'));
+ const lang=add(head,'button',bilingual?'简中':'双语');lang.id='roLang';
+ const panel=add(pane,'article');
+ const status=add(panel,'div');status.id='roStatus';status.setAttribute('role','status');
+ const filters=add(panel,'div',undefined,'roFilters');
+ function select(id,label,items){
+  const x=add(filters,'select');x.id=id;x.setAttribute('aria-label',label);
+  for(const [k,v] of items)add(x,'option',v).value=k;
+  x.onchange=showRoster;return x;
+ }
+ select('roDevice',tr('设备','Device'),[['',tr('全部设备','Devices')],['work',deviceLabel('work')],['personal',deviceLabel('personal')]]);
+ select('roFilter',tr('状态','Status'),[['',tr('全部状态','Status')],['same',tr('重名','Duplicates')],['check',tr('待核','Review')]]);
+ function field(parent,id,hint){
+  const x=add(parent,'input');x.type='search';x.id=id;x.maxLength=100;x.placeholder=hint;
+  x.setAttribute('aria-label',hint);x.autocomplete='off';x.spellcheck=false;x.oninput=showRoster;
+ }
+ field(panel,'roSearch',tr('筛选简称或职责','Filter by name or role'));
+ const trial=add(panel,'details');
+ add(trial,'summary',tr('新简称查重 · 全部共享条目','Check all shared names'));
+ field(trial,'roName',tr('输入拟用简称','Proposed short name'));
+ const result=add(trial,'p',undefined,'hint');result.id='roResult';result.setAttribute('role','status');
+ const list=add(pane,'div');list.id='roList';
+ lang.onclick=()=>{
+  const saved=['roDevice','roFilter','roSearch','roName'].map(id=>[id,$(id).value]);
+  bilingual=!bilingual;makeRoster();
+  for(const [id,value] of saved)$(id).value=value;
+  $('roName').parentNode.open=trial.open;showRoster();$('roLang').focus();
+ };
+ clock.hidden=true;button.disabled=!!request;button.textContent=request?'刷新中':'刷新';
+ showRoster();
+}
+function showRoster(){
+ if(tab!==4||!$('roster'))return;
+ const s=rosterData,rows=s?s.rows:[],status=$('roStatus'),list=$('roList'),result=$('roResult');
+ status.replaceChildren();list.replaceChildren();result.textContent='';
+ const offline=s&&(s.status==='offline'||Date.now()-Date.parse(s.checked_at)>=36*3600000||Date.now()-Date.parse(s.verified_at)>=30*86400000);
+ const pending=rosterError||!s||offline||s.status!=='ok';
+ const partial=pending||rows.some(x=>x.offline)||new Set(rows.map(x=>x.device)).size<2;
+ const tally=new Map();
+ for(const r of rows){const k=keyOf(r.alias);tally.set(k,(tally.get(k)||0)+1)}
+ const duplicate=r=>tally.get(keyOf(r.alias))>1;
+ const warning=rosterAccess?rosterAccess==='deny'?tr('仅限已配对的本人手机','Paired phone only'):tr('无法确认访问权限','Access unconfirmed'):
+  rosterError?tr('连接中断 · 待核','Disconnected · Review'):
+  !s?tr('正在读取共享名册…','Loading…'):offline?tr('来源离线或已过期 · 待核','Offline or stale'):
+  partial?tr('部分信息待核','Review needed'):tr('共享名册','Shared directory');
+ add(status,'b',warning,partial?'roWarn':'');
+ const date=v=>v?new Date(v).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+ if(s&&s.verified_at)add(status,'div',tr('核实','Verified')+' '+date(s.verified_at)+' · '+tr('补查','Checked')+' '+date(s.checked_at),'mini');
+ if(s&&rows.length&&pending)add(status,'div',tr('保留上次核实内容，请复核后使用。','Last verified data. Recheck before use.'),'mini');
+ const name=keyOf($('roName').value).replace(/^【([^【】]+)】.*$/u,'$1');
+ if(name){
+  const hits=rows.filter(x=>keyOf(x.alias)===name);
+  result.textContent=hits.length?tr('重名','Duplicate')+' · '+hits.map(x=>deviceLabel(x.device)).join('、')+'。'+tr('先核对职责，必要时加设备或方向。','Review roles first.'):
+   partial?tr('待核，暂不能确认唯一。','Incomplete. Uniqueness unknown.'):tr('共享范围内未见重名，仍需核对相近职责。','No shared match. Check similar roles.');
+  result.classList.toggle('roWarn',!!hits.length||partial);
+ }else result.textContent=tr('只在本页比对，不提交输入。','Local check only.');
+ if(!rows.length){
+  add(list,'article',rosterAccess?tr('请在已配对的手机中重新打开看板。','Reopen on your paired phone.'):
+   !s&&!rosterError?tr('等待读取…','Loading…'):tr('暂无可核实的共享条目。只显示已授权的简称和职责，不读取个人会话。','No verified shared entries. Only shared names and roles appear.'));
+  return;
+ }
+ const device=$('roDevice').value,q=keyOf($('roSearch').value),filter=$('roFilter').value;
+ const shown=rows.filter(x=>(!device||device===x.device)&&(!q||[x.alias,x.role].some(t=>keyOf(t).includes(q)))&&
+   (!filter||(filter==='same'?duplicate(x):pending||x.offline)));
+ add(list,'p',tr('显示','Showing')+' '+shown.length+' / '+rows.length+'　'+tr('重名组','Duplicate groups')+' '+[...tally.values()].filter(n=>n>1).length,'hint');
+ if(!shown.length)add(list,'article',tr('当前筛选没有匹配项。','No filter matches.'));
+ for(const r of shown){
+  const card=add(list,'article'),top=add(card,'div',undefined,'roHead');
+  add(top,'h3',r.alias);add(top,'span',deviceLabel(r.device),'badge');
+  if(duplicate(r))add(top,'span',tr('重名','Duplicate'),'badge review');
+  if(r.offline||pending)add(top,'span',r.offline?tr('离线待核','Offline'):tr('待核','Review'),'badge review');
+  add(card,'p',r.role);
+ }
+}
+async function refreshRoster(){
+ if(document.hidden||request||tab!==4)return;
+ const ctrl=request=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),8000);
+ button.disabled=true;button.textContent='刷新中';
+ try{
+  const res=await fetch('/team',{signal:ctrl.signal,headers:{'X-Atlas-Team':'1'},cache:'no-store',redirect:'error'});
+  if(request!==ctrl)return;
+  if(!res.ok){rosterData=null;rosterAccess=res.status===403?'deny':'error';return}
+  const data=await res.json();
+  if(request!==ctrl)return;
+  if(data.schema!==1||!Array.isArray(data.rows))throw Error();
+  rosterData=data;rosterAccess='';rosterError=false;
+ }catch(e){if(request===ctrl)rosterError=true}
+ finally{
+  clearTimeout(timeout);
+  if(request===ctrl){request=null;button.disabled=false;button.textContent='刷新';showRoster()}
+ }
+}
 function render(s){
  const nav=$('nav');
  if(!nav.childElementCount)tabs.forEach((name,k)=>{const b=add(nav,'button',name);b.onclick=()=>switchTo(k)});
  Array.from(nav.children).forEach((b,k)=>b.setAttribute('aria-pressed',String(k===tab)));
+ if(tab===4){
+  notice.textContent='';
+  if(!$('roster'))makeRoster();
+  return
+ }
+ if(!s){view.replaceChildren(el('p','正在连接…'));return}
  if(!tab){overview(s);return}
  const frag=document.createDocumentFragment();
  [overview,collaboration,tree,timeline][tab](frag,s);
@@ -289,7 +415,7 @@ function overview(s){
  view.replaceChildren(frag);
 }
 function health(){
- if(offline)return;
+ if(offline||tab===4)return;
  const lag=!state.Scanned||Date.now()-state.Scanned>45000;
  notice.textContent=lag?'扫描延迟，显示上次记录。':state.Partial?'数据不完整，已隐藏待修项目。请在电脑端核对。':'';
  clock.textContent=state.Scanned?'扫描于 '+stamp(state.Scanned):'等待扫描';
@@ -301,26 +427,36 @@ function apply(p){
   if(!Array.isArray(p.Talks))p.Talks=state.Talks;
   (p.Removed||[]).forEach(k=>delete p.Projects[k]);
  }
- if(!state||p.Version!==state.Version)render(p);
+ if(!state||p.Version!==state.Version||!$('nav').childElementCount)render(p);
  state=p;offline=false;health();
 }
 function fail(){
  offline=true;clock.textContent='连接中断';
  notice.textContent=state?'刷新失败，保留上次结果。':'暂时无法读取看板，请稍后重试。';
+ if(tab===4){notice.textContent='';return}
  if(!state)view.replaceChildren(el('a','重新连接 Atlas'));if(!state)view.firstChild.href='/';
 }
 async function update(){
+ if(tab===4){refreshRoster();return}
  if(busy||document.hidden)return;
  busy=true;button.disabled=true;button.textContent='刷新中';
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),8500);
  try{
   const res=await fetch('/changes',{signal:ctrl.signal,cache:'no-store',headers:state?{'X-Atlas-Base':state.Version}:{}});
   if(res.status===204&&state){state.Scanned=Number(res.headers.get('X-Atlas-Scanned'));offline=false;health()}
-  else if(res.status===403){state=null;fail();notice.textContent='设备授权需要确认，请重新连接。'}
+  else if(res.status===403){leaveRoster();tab=0;state=null;$('nav').replaceChildren();fail();notice.textContent='设备授权需要确认，请重新连接。'}
   else if(res.ok)apply(await res.json());else fail();
- }catch(e){fail()}finally{clearTimeout(timer);busy=false;button.disabled=false;button.textContent='刷新'}
+ }catch(e){fail()}finally{clearTimeout(timer);busy=false;if(tab!==4){button.disabled=false;button.textContent='刷新'}}
 }
 button.onclick=update;
+function conceal(){
+ if(tab!==4)return;
+ if(request)request.abort();
+ request=null;rosterData=null;rosterError=false;rosterAccess='';
+ showRoster();
+}
+window.addEventListener('pagehide',conceal);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)conceal()});
 try{apply(JSON.parse($('initial').textContent))}catch(e){fail();update()}
 $('initial').remove();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)update()});

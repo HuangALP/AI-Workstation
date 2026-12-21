@@ -1,0 +1,131 @@
+// Mounted only on desktop browser navigation. No records in history or storage.
+(() => {
+  const tr=(cn,en)=>language==='zh'?cn:language==='en'?en:cn+' / '+en
+  labels.Directory='团队通讯录'
+  labels['Find responsibilities and check names across known devices.']='查找负责人，在全部已知设备范围内核对简称。'
+  icons.Directory='M4 3h16v18H4z M2 8h4 M2 16h4 M10 9a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0 M8 17q4-7 9 0'
+  // Normalization, title parsing and near matches from examples/session-directory.
+  const norm=s=>String(s??'').normalize('NFKC').toUpperCase().toLowerCase().replace(/\s+/gu,'');
+  function parse(title){
+    const m=title.match(/^(?:【([^】]+)】|（([^）]+)）|\(([^)]+)\)|\[([^\]]+)\])\s*(.*)$/u);
+    if(m)return {alias:(m[1]||m[2]||m[3]||m[4]).trim(),role:m[5].trim()};
+    const tail=title.match(/^(.+?)\s*[（(]([^()（）]+)[）)]$/u);
+    return tail?{alias:tail[2].trim(),role:tail[1].trim()}:{alias:title,role:''};
+  }
+  function similar(a,b){
+    if(a.topics.some(x=>b.topics.includes(x)) || norm(a.role)===norm(b.role))return true;
+    const words=s=>norm(s).replace(/分析|管理|维护|与|及|团队|协作|项目|负责人|支持|主控|总控|服务|专员/gu,'');
+    const pairs=s=>{const arr=[...s];return new Set(arr.slice(1).map((c,i)=>arr[i]+c))};
+    const x=pairs(words(a.alias).replace(/^ai/u,'')),y=pairs(words(b.alias).replace(/^ai/u,''));
+    const project=pairs(norm(a.project));
+    if([...x].some(t=>y.has(t) && t!=='工作' &&
+        !(project.has(t) && norm(a.project)===norm(b.project))))return true;
+    const u=pairs(words(a.role)),v=pairs(words(b.role));
+    const shared=[...u].filter(t=>v.has(t)).length;
+    return shared>=2 && shared*2>=Math.min(u.size,v.size);
+  }
+  const filters={dtDevice:'',dtProject:'',dtFind:'',dtRole:'',dtProposed:'',dtStatus:''}
+  let snapshot, rows=[], inFlight=false, loaded=0, disconnected=false
+  const device=x=>x==='工作端'?tr('工作端','Work'):tr('个人端','Personal')
+  const current=()=>page==='Directory'&&$('dtArea')
+  const time=n=>n?fmt(n*1000,true):tr('暂无','Unknown')
+  function summary(){
+    const v=snapshot||{}, pending=rows.filter(r=>r.offline)
+    const issues=[disconnected?tr('连接中断','Disconnected'):v.status==='error'?tr('无法核验名册','Unverified source'):
+      v.status==='offline'?tr('来源离线','Source offline'):v.status==='review'?tr('等待复核','Review needed'):'',
+      v.stale&&v.checked?tr('补查已过期或时钟异常','Stale check or clock error'):'',
+      ...new Set(pending.map(r=>device(r.device)+' '+tr('待核','pending')))].filter(Boolean)
+    const count=k=>rows.filter(x=>x.device===k).length
+    $('dtSummary').innerHTML='<div class="card metrics">'+[
+      metric(tr('全部条目','Entries'),rows.length,tr('仅本机可读','Local only'),'Directory'),
+      metric(device('工作端'),count('工作端'),tr('本机名册','Local records'),'Sessions'),
+      metric(device('个人端'),count('个人端'),tr('授权范围','Shared scope'),'Handoffs'),
+      metric(tr('待复核','Pending'),pending.length,tr('含离线条目','Includes offline'),'Alerts')
+    ].join('')+'</div><div class="row wrap mut dtTimes"><span>'+tr('最近成功核实','Last verified')+' '+time(v.verified)+'</span><span>'+
+      tr('来源最近尝试','Last attempt')+' '+time(v.checked)+'</span></div>'+
+      (issues.length?'<div class="notice">'+issues.join(' · ')+'</div>':'')
+  }
+  function check(){
+    const {alias,role}=parse(filters.dtProposed.trim()), key=norm(alias)
+    const hits=rows.filter(r=>norm(r.alias)===key)
+    const near=rows.filter(r=>norm(r.alias)!==key&&[{alias,role,topics:[]},...hits].some(a=>similar(a,r)))
+    const msg=hits.length?tr('已占用','Already used'):tr('已知范围内未见同名','No match in known entries')
+    $('dtAnswer').textContent=key?(!rows.length?tr('无可核实名册，暂不能查重','No verified list available'):
+      [msg,...hits.map(place),...near.map(r=>tr('近似','Similar')+' · '+place(r))].join('\n')):''
+  }
+  const hasProject=r=>norm(r.project)!==norm(r.device)
+  const place=r=>[device(r.device),...(hasProject(r)?[r.project]:[]),r.title].join(' · ')
+  function draw(){
+    const f=filters, terms=f.dtFind.trim().split(/\s+/u).map(norm)
+    const list=rows.filter(r=>(!f.dtDevice||f.dtDevice===r.device)&&(!f.dtProject||f.dtProject===r.project)
+      &&(!f.dtStatus|| (f.dtStatus==='pending'?r.offline:r[f.dtStatus].length))
+      &&norm([r.role,...r.topics].join('|')).includes(norm(f.dtRole))
+      &&terms.every(t=>norm([r.alias,r.title,r.project,r.role,...r.topics].join('|')).includes(t)))
+    $('dtCount').textContent=tr('会话','Sessions')+' · '+list.length+' / '+rows.length
+    $('dtList').innerHTML=list.map(r=>{
+      const details=(name,items)=>items.length?'<details><summary>'+name+' · '+items.length+'</summary>'+
+        items.map(x=>'<div>'+esc(place(x))+'</div>').join('')+'</details>':''
+      return '<article><div><strong>'+esc(r.alias)+'</strong><div class="mut">'+esc(r.role)+'</div></div>'+
+        '<div><span class="pill">'+device(r.device)+'</span>'+(hasProject(r)?' '+esc(r.project):'')+'</div><div>'+
+        (r.offline?'<span class="dtWarn">'+tr('待复核','Pending')+'</span>':'')+
+        details(tr('同名','Duplicates'),r.same)+details(tr('职责近似','Similar roles'),r.near)+'</div></article>'
+    }).join('')||'<div class="section mut">'+(!snapshot&&!disconnected?tr('正在读取…','Loading…'):rows.length?
+      tr('没有匹配条目','No matches'):tr('暂无可信名册，等待核实','Waiting for a verified directory'))+'</div>'
+    check()
+  }
+  function choices(){
+    for(const [id,key,title] of [['dtDevice','device',tr('全部设备','All devices')],['dtProject','project',tr('全部项目','All projects')]]){
+      const field=$(id), values=[...new Set(rows.filter(r=>key!=='project'||hasProject(r)).map(r=>r[key]))]
+      if(key==='project'){
+        field.hidden=!values.length
+        field.parentElement.classList.toggle('dtSimple',field.hidden)
+      }
+      field.replaceChildren(new Option(title,''))
+      values.forEach(v=>field.add(new Option(key==='device'?device(v):v,v)))
+      if(!values.includes(filters[id]))filters[id]=''
+      field.value=filters[id]
+    }
+  }
+  async function load(force=false){
+    if(!current()||inFlight||(!force&&Date.now()-loaded<60000))return
+    inFlight=true
+    try{
+      const res=await fetch('directory-data',{mode:'same-origin',headers:{'X-Atlas-Directory':'desktop'},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)})
+      if(!res.ok)throw Error()
+      const v=await res.json()
+      if(!Array.isArray(v.rows)||(!v.rows.length&&snapshot?.rows.length))throw Error()
+      snapshot=v;disconnected=false
+    }catch{disconnected=true}
+    finally{loaded=Date.now();inFlight=false}
+    const v=snapshot||{rows:[]}
+    const warn=disconnected||v.stale||v.status==='error'||(v.status!=='ok'&&!v.rows.some(r=>r.offline))
+    rows=v.rows.map(r=>({...r,offline:warn||r.offline,same:[],near:[]}))
+    for(const a of rows)for(const b of rows){
+      if(a===b)continue
+      if(norm(a.alias)===norm(b.alias))a.same.push(b)
+      else if(similar(a,b))a.near.push(b)
+    }
+    if(current()){summary();choices();draw()}
+  }
+  function mount(){
+    const input=(id,label)=>'<label class="search row">'+icon('search',15)+'<input type="search" id="'+id+'" autocomplete="off" spellcheck="false" aria-label="'+label+'" placeholder="'+label+'"></label>'
+    $('dtArea').innerHTML='<div id="dtSummary" role="status"></div><div class="panel"><div class="card section">'+
+      '<div class="dtFilters">'+input('dtFind',tr('简称或关键词','Alias or keyword'))+input('dtRole',tr('职责','Role'))+
+      '<select id="dtDevice" aria-label="'+tr('设备','Device')+'"></select><select id="dtProject" aria-label="'+tr('项目','Project')+'"></select></div>'+
+      '<div class="dtCheck row wrap">'+input('dtProposed',tr('起名前查全表','Check name across all entries'))+
+      '<span class="mut">'+tr('忽略空白、大小写与全半角','Ignores spacing, case and width')+'</span></div><div role="status" id="dtAnswer"></div></div>'+
+      '<div class="card"><div class="head spread wrap"><h2 id="dtCount"></h2><div class="row wrap"><select id="dtStatus" aria-label="'+tr('状态','Status')+'">'+
+      [['',tr('全部条目','All entries')],['same',tr('简称冲突','Duplicates')],['near',tr('职责近似','Similar roles')],['pending',tr('待复核','Pending')]].map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('')+
+      '</select><button class="btn" id="dtReset">'+tr('重置','Reset')+'</button><button class="btn dark" id="dtRefresh">'+tr('刷新名册','Refresh directory')+
+      '</button></div></div><div id="dtList"></div></div></div>'
+    summary();choices()
+    for(const k of Object.keys(filters)){
+      $(k).value=filters[k]
+      $(k).oninput=e=>{filters[k]=e.target.value;k==='dtProposed'?check():draw()}
+    }
+    $('dtReset').onclick=()=>{for(const k of Object.keys(filters))$(k).value=filters[k]='';draw()}
+    $('dtRefresh').onclick=()=>load(true)
+    draw();load()
+  }
+  return {mount,load}
+})()
