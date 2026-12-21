@@ -1,7 +1,7 @@
 """Closed, offline update exercise. No external paths, keys, payloads or commands."""
 import argparse
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import json
 import multiprocessing
 from pathlib import Path
@@ -30,7 +30,7 @@ TARGET = "b" * 40
 PREFIX = b"\xef\xbb\xbf# Local notes\r\n"
 SUFFIX = b"Local footer\r\n"
 SOURCE = versions.FILES["rules"]
-CASES = ("devices", "rejection", "recovery")
+CASES = ("devices", "rejection", "recovery", "rollback")
 
 
 class Rejected(Exception):
@@ -85,11 +85,71 @@ def release(public, envelope, payload, *, recovery=False):
 
 
 @dataclass(frozen=True)
+class Mark:
+    device: str
+    component: str
+    floor: int
+    phase: str
+    release: str
+    state: str
+
+    @classmethod
+    def of(cls, name, raw):
+        data = json.loads(raw, object_pairs_hook=health._unique)
+        bundle = data["bundle"]
+        release_id = rules.digest(pack(bundle["release"]["body"])) if bundle else ""
+        return cls(name, "rules", data["floor"], data["phase"], release_id, rules.digest(raw))
+
+
+class Ledger:
+    """One parent-owned slot per device and component, never seeded from disk."""
+    def __init__(self, initial):
+        self.initial = initial
+        self.current = initial
+        self.accepted = initial
+
+    def confirm(self, prior, proposed=None):
+        last = self.accepted
+        check(self.current == prior and isinstance(last, Mark), "anchor")
+        slot = (self.initial.device, self.initial.component)
+        check((prior.device, prior.component) == (last.device, last.component) == slot, "anchor")
+        check(last == self.initial or (last.phase == "accepted" and last.floor > self.initial.floor
+                                       and last.release and last.state), "anchor")
+        if prior.phase in ("accepted", "initial"):
+            check(last == prior, "anchor")
+        else:
+            check(prior.phase in ("prepared", "paused") and last.floor < prior.floor, "anchor")
+        if proposed is None:
+            return
+        check((proposed.device, proposed.component) == (prior.device, prior.component), "anchor")
+        if proposed.phase == "prepared":
+            check(prior.phase in ("initial", "accepted", "paused")
+                  and proposed.floor > prior.floor, "anchor")
+        else:
+            check(prior.phase == "prepared" and proposed.phase in ("accepted", "paused")
+                  and proposed.floor == prior.floor and proposed.release == prior.release, "anchor")
+        self.current = proposed
+        if proposed.phase == "accepted":
+            self.accepted = proposed
+
+
+class ParentChannel:
+    """A spawned worker cannot treat a stale copy of the parent's ledger as current."""
+    def __init__(self, pipe):
+        self.pipe = pipe
+
+    def confirm(self, prior, proposed=None):
+        self.pipe.send((prior, proposed))
+        check(self.pipe.recv() is True, "anchor")
+
+
+@dataclass(frozen=True)
 class Device:
     root: Path
     name: str
     publisher: bytes
     approver: bytes
+    ledger: Ledger | ParentChannel
 
     def path(self, name):
         check(self.name in ("A", "B") and name in ("AGENTS.md", "state.json", "before.bak", "witness.json"))
@@ -110,6 +170,14 @@ class Device:
         # An interruption between them must halt the demo rather than authorize undo.
         previous = self.witness(prior) if prior is not None else None
         check(self.read("state.json") == prior and self.read("witness.json") == previous, "state")
+        # Reserve the next phase before touching either local record. Any gap
+        # leaves a mismatch, never a license to reconstruct the ledger.
+        mark = Mark.of(self.name, raw)
+        if prior is None:
+            check(mark.phase == "initial", "state")
+            self.ledger.confirm(mark)
+        else:
+            self.ledger.confirm(Mark.of(self.name, prior), mark)
         self.put("witness.json", self.witness(raw), previous)
         self.put("state.json", raw, prior)
         check(self.read("witness.json") == self.witness(raw), "state")
@@ -125,6 +193,7 @@ class Device:
         else:
             check(state["phase"] in ("prepared", "accepted", "paused"), "state")
             validate_record(self, state)
+        self.ledger.confirm(Mark.of(self.name, raw))
         return state, raw
 
 
@@ -143,10 +212,11 @@ def laboratory():
         machines = {}
         for name, source in (("A", OLD), ("B", CUSTOM)):
             (root / name).mkdir()
+            initial = pack(dict(phase="initial", floor=1, bundle=None))
             device = Device(root, name, publisher.public_key().public_bytes_raw(),
-                            approvals[name].public_key().public_bytes_raw())
+                            approvals[name].public_key().public_bytes_raw(), Ledger(Mark.of(name, initial)))
             device.put("AGENTS.md", fixture(source), None)
-            device.record(pack(dict(phase="initial", floor=1, bundle=None)), None)
+            device.record(initial, None)
             machines[name] = device
         yield machines, publisher, approvals
 
@@ -207,6 +277,7 @@ def install(device, envelope, authorization, payload=NEW, checkpoint=None):
     check(before is not None and rules.digest(before) == approved["before"], "drift")
     after = rules.merge(before, payload)
     check(rules.digest(after) == approved["after"], "drift")
+    check(device.state()[1] == prior, "drift")
     device.put("before.bak", before, device.read("before.bak"))
     body = release(device.publisher, envelope, payload)
     check(body["serial"] > state["floor"], "replay")
@@ -271,12 +342,28 @@ def worker(pipe, device, bundle, stop):
 def restart(device, bundle=None, stop=None):
     ctx = multiprocessing.get_context("spawn")
     parent, child = ctx.Pipe()
-    proc = ctx.Process(target=worker, args=(child, device, bundle, stop))
+    child_device = replace(device, ledger=ParentChannel(child))
+    proc = ctx.Process(target=worker, args=(child, child_device, bundle, stop))
     proc.start()
     child.close()
     try:
-        check(parent.poll(30), "timeout")
-        result = parent.recv()
+        while True:
+            check(parent.poll(30), "timeout")
+            result = parent.recv()
+            if not isinstance(result, tuple):
+                break
+            prior, proposed = result
+            try:
+                device.ledger.confirm(prior, proposed)
+            except Rejected:
+                parent.send(False)
+                continue
+            if stop == "anchor" and proposed and proposed.phase == "accepted":
+                # Kill before acknowledging the reservation. The child is
+                # blocked on the pipe and has not written either local file.
+                result = stop
+                break
+            parent.send(True)
         if stop:
             check(result == stop and proc.is_alive(), "checkpoint")
             proc.kill()
@@ -427,6 +514,40 @@ def recovery_demo():
     return {k: interruption(k) for k in ("before", "after", "edited", "backup", "no_undo")}
 
 
+def rollback_demo():
+    with laboratory() as (machines, signer, keys):
+        a, b = machines.values()
+        packet, approval = proposal(a, signer, keys)
+        other = fingerprint(b)
+        pair = {}
+
+        def capture(position):
+            if position == "before":
+                for name in ("state.json", "witness.json"):
+                    pair[name] = a.read(name)
+
+        check(install(a, packet, approval, checkpoint=capture) == "accepted")
+        accepted = fingerprint(a)
+        for name, value in pair.items():
+            a.put(name, value, a.read(name))
+        denied(lambda: preview(a, packet), "anchor")
+        denied(lambda: install(a, packet, approval), "anchor")
+        denied(lambda: recover(a), "anchor")
+        check(restart(a) == "failed" and fingerprint(a) == accepted)
+        check(all(a.read(name) == value for name, value in pair.items()))
+        check(recover(b) == "idle" and fingerprint(b) == other)
+
+    with laboratory() as (machines, signer, keys):
+        a = machines["A"]
+        restart(a, proposal(a, signer, keys), "anchor")
+        written = fingerprint(a)
+        check(written[0] == fixture(NEW))
+        denied(lambda: recover(a), "anchor")
+        check(restart(a) == "failed" and fingerprint(a) == written)
+    return dict(pair="blocked", interrupted_commit="blocked", target_preserved=True,
+                other_device_unchanged=True)
+
+
 def main():
     parser = versions.Parser(description=__doc__, allow_abbrev=False)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -443,7 +564,7 @@ def main():
         output = {}
         for name in args.case or CASES:
             output[name] = {"devices": device_demo, "rejection": rejection_demo,
-                            "recovery": recovery_demo}[name]()
+                            "recovery": recovery_demo, "rollback": rollback_demo}[name]()
         if args.json:
             print(json.dumps(dict(demo=True, algorithm="Ed25519", cases=output), sort_keys=True))
         else:
@@ -455,6 +576,8 @@ def main():
             if "recovery" in output:
                 print("替换前中断保留原件，替换后中断按授权还原。后续编辑、损坏备份或无许可时不覆盖。")
                 print("五次强制终止均已验证二次恢复无写入、失败版本暂停和旧版本拒绝。")
+            if "rollback" in output:
+                print("双份旧快照和父进程登记后中断均已拦截，保留目标与现场。")
     except Exception:
         print("演练未通过，请检查隔离环境及可选依赖。", file=sys.stderr)
         return 2

@@ -66,6 +66,8 @@ class Exercise(unittest.TestCase):
         self.assertEqual(results["rejection"]["rejected"]["edited_since_preview"], "approval")
         self.assertEqual(results["rejection"]["rejected"]["replay"], "replay")
         self.assertGreaterEqual(len(results["rejection"]["rejected"]), 20)
+        self.assertEqual(results["rollback"], dict(pair="blocked", interrupted_commit="blocked",
+                                                   other_device_unchanged=True, target_preserved=True))
         expected = {"before": "unchanged", "after": "restored", "edited": "preserved",
                     "backup": "bad_backup", "no_undo": "not_authorized"}
         self.assertEqual(set(results["recovery"]), set(expected))
@@ -219,6 +221,144 @@ class Exercise(unittest.TestCase):
         with self.assertRaises(demo.Rejected):
             self.apply()
         self.assertEqual(self.a.read(), demo.fixture(demo.CUSTOM))
+
+    def test_unavailable_parent_evidence_does_not_reseed(self):
+        for field in ("current", "accepted"):
+            with self.subTest(field=field), patch.object(self.a.ledger, field, None):
+                for operation in (self.apply, lambda: demo.preview(self.a, self.packet),
+                                  lambda: demo.recover(self.a)):
+                    with self.assertRaisesRegex(demo.Rejected, "anchor"):
+                        operation()
+                    self.assertIsNone(getattr(self.a.ledger, field))
+                    self.assertIsNone(self.a.read("before.bak"))
+                    self.assertEqual(demo.fingerprint(self.a), self.before)
+
+    def test_disagreement_immediately_before_target_write(self):
+        def remove_evidence(point):
+            if point == "before":
+                self.a.ledger.current = None
+
+        with self.assertRaisesRegex(demo.Rejected, "anchor"):
+            self.apply(remove_evidence)
+        self.assertEqual(demo.fingerprint(self.a), self.before)
+        with self.assertRaisesRegex(demo.Rejected, "anchor"):
+            demo.recover(self.a)
+        self.assertIsNone(self.a.ledger.current)
+
+    def test_other_valid_release_at_same_serial(self):
+        # Keep both signatures valid while substituting another release at the same floor.
+        self.apply()
+        accepted = demo.fingerprint(self.a)
+        data, prior = self.a.state()
+        body = dict(self.packet["body"], expires=self.packet["body"]["expires"] + 1)
+        release = demo.signed(self.signer, body)
+        claim = dict(self.auth["body"], release=demo.rules.digest(demo.pack(body)))
+        data["bundle"] = dict(release=release, approval=demo.signed(self.keys["A"], claim))
+        changed = demo.pack(data)
+        self.a.put("state.json", changed, prior)
+        self.a.put("witness.json", self.a.witness(changed), self.a.witness(prior))
+        with self.assertRaisesRegex(demo.Rejected, "anchor"):
+            demo.recover(self.a)
+        self.assertEqual(demo.fingerprint(self.a), accepted)
+
+    def test_parent_commit_gap_never_undoes_target(self):
+        self.assertEqual(demo.restart(self.a, (self.packet, self.auth), "anchor"), "anchor")
+        written = demo.fingerprint(self.a)
+        self.assertEqual(written[0], demo.fixture(demo.NEW))
+        self.assertEqual(self.a.ledger.accepted.phase, "accepted")
+        self.assertEqual(json.loads(self.a.read("state.json"))["phase"], "prepared")
+        for operation in (lambda: demo.recover(self.a), self.apply):
+            with self.assertRaisesRegex(demo.Rejected, "anchor"):
+                operation()
+            self.assertEqual(demo.fingerprint(self.a), written)
+
+
+@unittest.skipUnless(demo.Ed25519PrivateKey is not None and
+                     hasattr(demo.Ed25519PublicKey, "public_bytes_raw"),
+                     "optional Ed25519 public_bytes_raw unavailable")
+class DeviceRollback(unittest.TestCase):
+    @staticmethod
+    def pair(device):
+        return {name: device.read(name) for name in ("state.json", "witness.json")}
+
+    @staticmethod
+    def replace_pair(device, snapshot):
+        for name, data in snapshot.items():
+            device.put(name, data, device.read(name))
+
+    def evidence(self, device):
+        return demo.fingerprint(device), self.pair(device), device.read("before.bak")
+
+    def exercise(self, phase, stale):
+        with demo.laboratory() as (machines, signer, keys):
+            a, b = machines["A"], machines["B"]
+            other = self.evidence(b)
+            packet, auth = demo.proposal(a, signer, keys)
+            snapshots = {"initial": self.pair(a)}
+
+            def checkpoint(point):
+                if point == "before":
+                    snapshots["prepared"] = self.pair(a)
+                if phase == "paused" and point == "after":
+                    raise InterruptedError
+
+            if phase == "accepted":
+                self.assertEqual(demo.install(a, packet, auth, checkpoint=checkpoint), "accepted")
+                self.assertEqual(a.read(), demo.fixture(demo.NEW))
+            else:
+                with self.assertRaises(InterruptedError):
+                    demo.install(a, packet, auth, checkpoint=checkpoint)
+                self.assertEqual(demo.recover(a), "restored")
+                self.assertEqual(a.read(), demo.fixture(demo.OLD))
+            self.assertEqual(a.state()[0]["phase"], phase)
+            final = self.evidence(a)
+            self.replace_pair(a, snapshots[stale])
+            for operation, args in ((demo.preview, (a, packet)), (demo.install, (a, packet, auth)),
+                                    (demo.recover, (a,)), (demo.recover, (a,))):
+                with self.assertRaises(demo.Rejected):
+                    operation(*args)
+                self.assertEqual(self.evidence(a), (final[0], snapshots[stale], final[2]))
+                self.assertEqual(demo.preview(b, packet), ("conflict", None))
+                self.assertEqual(demo.recover(b), "idle")
+                self.assertEqual(self.evidence(b), other)
+
+            # Restoring only the current device pair must still match the parent's evidence.
+            self.replace_pair(a, final[1])
+            self.assertEqual(a.state()[0]["phase"], phase)
+            self.assertEqual(demo.recover(a), "idle")
+            if phase == "accepted":
+                self.assertEqual(demo.preview(a, packet), ("same", None))
+            else:
+                with self.assertRaises(demo.Rejected):
+                    demo.install(a, packet, auth)
+            self.assertEqual(self.evidence(a), final)
+
+    def test_parent_approval_cannot_cross_devices_or_phases(self):
+        from dataclasses import replace
+        with demo.laboratory() as (machines, signer, keys):
+            a, b = machines.values()
+            demo.restart(a, demo.proposal(a, signer, keys), "after")
+            written = self.evidence(a)
+            initial = a.ledger.accepted
+            for wrong in (b.ledger.accepted, replace(initial, component="other"),
+                          replace(initial, phase="paused"), replace(initial, state="0" * 64),
+                          replace(initial, phase="accepted", release="1" * 64)):
+                with self.subTest(mark=wrong.phase), patch.object(a.ledger, "accepted", wrong):
+                    with self.assertRaisesRegex(demo.Rejected, "anchor"):
+                        demo.recover(a)
+                    self.assertEqual(self.evidence(a), written)
+            self.assertEqual(demo.recover(a), "restored")
+            self.assertEqual(demo.recover(a), "idle")
+
+    def test_pair_rollback_after_acceptance(self):
+        for stale in ("prepared", "initial"):
+            with self.subTest(stale=stale):
+                self.exercise("accepted", stale)
+
+    def test_pair_rollback_after_pause(self):
+        for stale in ("prepared", "initial"):
+            with self.subTest(stale=stale):
+                self.exercise("paused", stale)
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@
 
 ## 用虚构设备演练签名与失败恢复
 
-已有可选依赖 cryptography 时，运行 `python -I -B -X utf8 tools/offline_demo.py --demo`。[离线演练](docs/offline-demo.md)只用临时测试密钥和两台虚构设备，验证设备独立批准、拒绝重放、强制中断与恢复。没有实机更新入口。
+已有可选依赖 cryptography 时，运行 `python -I -B -X utf8 tools/offline_demo.py --demo`。[离线演练](docs/offline-demo.md)只用临时测试密钥和两台虚构设备，验证设备独立批准、拒绝重放、强制中断与恢复。用 `--case rollback` 单测两份设备记录同时回退，独立依据只在本轮父进程内有效。没有实机更新入口。
 
 ## 升级通用规则和两项技能
 
