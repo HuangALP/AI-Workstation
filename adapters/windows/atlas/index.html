@@ -95,7 +95,7 @@ let ss=[],ll=[],projects=[],tasks={},storage=true;
 try{tasks=JSON.parse(localStorage.getItem('atlas-v1')||'{}')}catch{storage=false}
 function go(p,record=true){
  if(!destinations.includes(p))return
- if(p==='Board'||p==='Directory')project=''
+ if(p==='Board'||p==='Directory'||p==='ProjectMap')project=''
  if(live&&record&&p!==page)history.pushState(null,'',location.pathname+(p==='Overview'?'':'#'+p.toLowerCase()))
  page=p;from=to=status=agent='';showAll=false;query.value='';side.classList.remove('open');render();scrollTo(0,0)
  if(page==='Directory')team.load(true)
@@ -106,13 +106,17 @@ function who(a){go('Sessions');agent=a;render()}
 __INSIGHTS__
 __BOARD__
 const team=/*TEAM_MODULE*/null
-const destinations=['Overview','Board','Timeline','Sessions','Handoffs','Workload','Projects','Alerts','Sources',...(team?['Directory']:[])]
+let navOrder=readOrder(),decisionDenied=false
+const destinations=[...navigation(),'Sources']
 const routePage=()=>destinations.find(k=>location.hash==='#'+k.toLowerCase())||'Overview'
 if(live)page=routePage()
 function sideRender(){
  let html='<div class="brand row"><svg width="30" height="30" viewBox="0 0 32 32"><path fill="none" stroke="currentColor" stroke-width="2.2" d="M16 3 29 26 16 20 3 26z M16 3v17"/><circle cx="16" cy="20" r="3" fill="currentColor"/></svg>Atlas<button class="mobile" onclick="side.classList.remove(\'open\')">×</button></div><div class="cap" style="margin-top:0">Workspace</div>';
- for(let k of ['Overview','Board','Timeline','Sessions','Handoffs','Workload','Projects','Alerts'])html+='<button class="nav '+(page===k?'sel':'')+'" onclick="go(\''+k+'\')">'+icon(k)+k+(k==='Alerts'?'<span class="num" style="margin-left:auto">'+unseen(findings()).length+'</span>':'')+'</button>'
- if(team)html+='<button id="atlas-directory" class="nav '+(page==='Directory'?'sel':'')+'" aria-current="'+(page==='Directory'?'page':'false')+'" onclick="go(\'Directory\')">'+icon('Directory')+'Directory</button>'
+ for(const k of navOrder){
+  if(k==='Directory')html+='<button id="atlas-directory" class="nav '+(page==='Directory'?'sel':'')+'" aria-current="'+(page==='Directory'?'page':'false')+'" onclick="go(\'Directory\')">'+icon('Directory')+'Directory</button>'
+  else html+='<button class="nav '+(page===k?'sel':'')+'" onclick="go(\''+k+'\')">'+icon(k)+navLabel(k)+(k==='Alerts'?'<span class="num" style="margin-left:auto">'+unseen(findings()).length+'</span>':'')+'</button>'
+ }
+ if(live)html+='<button id="navArrange" class="nav" onclick="arrangeNav()">Arrange navigation</button>'+(navMemoryOnly?'<small>Order for this page only</small>':'')
  html+='<hr><div class="cap">Project folders</div>';
  for(let p of ['',...projects])html+='<button class="nav '+(project===p?'sel':'')+'" onclick="scope('+attr(p)+')">'+icon(p?'folder':'all',16)+'<span class="ell grow" '+(p&&!["Peer requests","Unassigned"].includes(p)?'translate="no"':'')+'>'+esc(p||'All folders')+'</span><span class="num">'+data.sessions.filter(s=>!p||s.project===p).length+'</span></button>';
  side.innerHTML=html+'<div class="under"><button class="nav '+(page==='Sources'?'sel':'')+'" onclick="go(\'Sources\')">'+icon('Sources')+'Data sources</button><small>Local history · '+agents.length+' agents</small></div>';
@@ -198,6 +202,7 @@ function sources(){
  '<div class="card section text"><h2>Local coverage</h2>'+data.sessions.filter(s=>s.partial).length+' sessions have missing or partial timelines. Logs can omit calls, and in-progress database writes may appear later. The viewer excludes raw command output and private reasoning fields. It does not open credential files. Automated redaction of message excerpts is incomplete. Keep this view private.<br><br>'+(live?'Live mode checks the local files every 10 seconds.':'Snapshot mode. Launch Start Atlas.cmd for live updates and short request and reply excerpts.')+'</div></div>'
 }
 function render(){
+ inbox.remember()
  projects=[...new Set(data.sessions.map(s=>s.project))].sort((a,b)=>data.sessions.filter(s=>s.project===b).length-data.sessions.filter(s=>s.project===a).length)
  let cut=days?data.stamp-days*86400000:0,q=query.value.trim().toLowerCase()
  ss=data.sessions.filter(s=>(!project||s.project===project)&&s.end>=cut&&(!q||[s.title,s.agent,s.id,s.project,zhText(s.status),s.status,...s.events.flatMap(e=>[e[2],zhText(e[2])])].join(' ').toLowerCase().includes(q)))
@@ -207,13 +212,13 @@ function render(){
  $('crumb').innerHTML='Atlas &nbsp; / &nbsp; <span class="mut">'+esc(project||'All folders')+'</span>'
  $('mode').innerHTML='<i class="dot '+(!live||notice?'static':'')+'"></i>'+(notice?'Offline':live?'Live':'Snapshot')
  $('refresh').innerHTML=icon('refresh',15)
- let titles={Directory:'Directory',Board:'Task board',Workload:'Agent workload',Alerts:'Failure alerts',Timeline:'Request timeline',Overview:'Agent activity',Sessions:'Session explorer',Handoffs:'Handoff history',Projects:'Project progress',Sources:'Data sources'}
- let desc={Directory:'Find responsibilities and check names across known devices.',Board:'Assignments, acceptance evidence and next steps.',Workload:'Compare logged activity across agents. Event counts do not measure effort or productivity.',Alerts:'Review errors and denied handoffs. Historical failures may have been retried.',Timeline:'Follow each request through tool activity, peer calls and logged replies.',Overview:'Local sessions and recorded exchanges across your agents.',Sessions:'Select a session to inspect its requests, tools and replies.',Handoffs:'Inspect each call and the evidence behind it.',Projects:'Automatic activity summaries and your own milestones. Completion reflects checked milestones only.',Sources:'Coverage, evidence and limitations.'}
+ let titles={ProjectMap:'Project map',Directory:'Directory',Board:'Task board',Workload:'Agent workload',Alerts:'Failure alerts',Timeline:'Request timeline',Overview:'Agent activity',Sessions:'Session explorer',Handoffs:'Handoff history',Projects:'Project progress',Sources:'Data sources'}
+ let desc={ProjectMap:'Browse milestones and open their tasks.',Directory:'Find responsibilities and check names across known devices.',Board:'Assignments, acceptance evidence and next steps.',Workload:'Compare logged activity across agents. Event counts do not measure effort or productivity.',Alerts:'Review errors and denied handoffs. Historical failures may have been retried.',Timeline:'Follow each request through tool activity, peer calls and logged replies.',Overview:'Local sessions and recorded exchanges across your agents.',Sessions:'Select a session to inspect its requests, tools and replies.',Handoffs:'Inspect each call and the evidence behind it.',Projects:'Automatic activity summaries and your own milestones. Completion reflects checked milestones only.',Sources:'Coverage, evidence and limitations.'}
  if(live&&page==='Overview'){
   titles.Overview='Follow-up'
   desc.Overview='All tasks and saved ideas. Folder and time filters apply to activity below.'
  }
- let top='<div class="intro spread wrap"><div><h1>'+titles[page]+'</h1><p class="sub">'+desc[page]+'</p></div><div class="row"><span class="health">'+fmt(data.checked||data.stamp)+'</span>'+(['Sources','Board','Directory'].includes(page)?'':'<select aria-label="Time range" onchange="days=+this.value;render()">'+[[0,'All time'],[1,'Last 24 hours'],[7,'Last 7 days'],[30,'Last 30 days']].map(([n,x])=>'<option value="'+n+'" '+(days===n?'selected':'')+'>'+x+'</option>').join('')+'</select>')+'</div></div>'
+ let top='<div class="intro spread wrap"><div><h1>'+titles[page]+'</h1><p class="sub">'+desc[page]+'</p></div><div class="row"><span class="health">'+fmt(data.checked||data.stamp)+'</span>'+(['Sources','Board','Directory','ProjectMap'].includes(page)?'':'<select aria-label="Time range" onchange="days=+this.value;render()">'+[[0,'All time'],[1,'Last 24 hours'],[7,'Last 7 days'],[30,'Last 30 days']].map(([n,x])=>'<option value="'+n+'" '+(days===n?'selected':'')+'>'+x+'</option>').join('')+'</select>')+'</div></div>'
  if(page==='Directory'){
    body.innerHTML=top+'<div id="dtArea" translate="no"></div>'
    ;[side,$('crumb'),$('mode'),body].forEach(translateView)
@@ -221,6 +226,7 @@ function render(){
    return
  }
  let content=''
+ if(page==='ProjectMap')content=projectMap()
  if(page==='Board')content=boardView()
  if(page==='Overview'){
   if(live){
@@ -242,6 +248,7 @@ function render(){
  body.innerHTML=top+(notes.length?'<div class="notice">'+esc(notes.join(' · '))+'</div>':'')+content+'<div class="foot spread wrap"><span>'+esc(project||'All folders')+' · '+(live?'Local scan every 10s':'Open Start Atlas.cmd for live history')+'</span><button class="action" onclick="go(\'Sources\')">How records are counted ↗</button></div>'
  ;[side,$('crumb'),$('mode'),body].forEach(translateView)
  mountFollow(body)
+ if(live&&page==='Overview'&&!decisionDenied)decisions(body.querySelector('.follow'))
 }
 function show(title,html){
  $('drawerTitle').textContent=localized(title);$('details').innerHTML=html;translateView($('details'));if(!drawer.open)drawer.showModal();drawer.scrollTop=0
@@ -277,8 +284,10 @@ async function update(){
  if(!live){show('Snapshot','<h2>Open live history</h2><p class="text" style="margin-top:12px">Double-click <b>Start Atlas.cmd</b> in the AgentAtlas folder for updates and message excerpts. This snapshot is a point-in-time view.</p>');return}
  if(busy||drawer.open||document.activeElement?.name==='goal')return
  busy=true
- try{let res=await fetch('history',{cache:'no-store'});if(!res.ok)throw Error();let next=await res.json();if(!drawer.open&&document.activeElement?.name!=='goal'){let old=data.stamp,changed=data.board?.revision!==next.board?.revision;data=next;checkIncoming(old);let retry=notice;notice='';if(page!=='Directory'&&(old!==next.stamp||changed||retry))render();else if(document.querySelector('.health'))document.querySelector('.health').textContent=fmt(next.checked||next.stamp);if($('boardScan')&&next.board)$('boardScan').textContent=fmt(next.board.scanned,true)}}catch{notice='Refresh failed. Showing the last available data. Reopen Start Atlas.cmd if needed.';if(page!=='Directory')render()}finally{busy=false}
+ try{let res=await fetch('history',{cache:'no-store'});if([401,403].includes(res.status)){decisionDenied=true;inbox.reset()}if(!res.ok)throw Error();let next=await res.json();decisionDenied=false;if(!drawer.open&&document.activeElement?.name!=='goal'){let old=data.stamp,changed=data.board?.revision!==next.board?.revision;data=next;checkIncoming(old);let retry=notice;notice='';if(page!=='Directory'&&(old!==next.stamp||changed||retry))render();else if(document.querySelector('.health'))document.querySelector('.health').textContent=fmt(next.checked||next.stamp);if($('boardScan')&&next.board)$('boardScan').textContent=fmt(next.board.scanned,true)}}catch{notice='Refresh failed. Showing the last available data. Reopen Start Atlas.cmd if needed.';if(page!=='Directory')render()}finally{busy=false;inbox.sync()}
 }
+window.addEventListener('pagehide',()=>inbox.reset())
+window.addEventListener('pageshow',e=>{if(e.persisted&&live)render()})
 window.addEventListener('hashchange',()=>go(routePage(),false))
 document.addEventListener('visibilitychange',()=>{if(live&&!document.hidden)update()})
 $('refresh').onclick=()=>{if(page==='Directory')team.load(true);update()};render()

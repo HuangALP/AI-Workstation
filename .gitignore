@@ -11,6 +11,7 @@
 !/templates/PROJECT.md
 !/templates/STATE.md
 !/examples/books.json
+!/previews/atlas-mobile/index.html
 !/examples/笔记.md
 !/tools/workstation.py
 !/tests/test_workstation.py

@@ -391,3 +391,312 @@ async function refreshIdeas(){
  translateView(list)
  mountFollow(list)
 }
+
+// Decision inbox: page memory only. Never posts, applies or grants a decision.
+function makeDecisionInbox(readHealth){
+ const groups={ask:'待确认',block:'需要我解除阻塞',accept:'待我验收',done:'已处理'}
+ const usable=s=>typeof s==='string'&&!['','-','—','待补','待查','无','N/A','未登记依据'].includes(s.trim())
+ function classify(t,previous){
+  if(t.invalid||!['accepted','active','todo','blocked','review'].includes(t.status))return ''
+  const full=!t.missing&&usable(t.proof)&&usable(t.result)
+  if(t.status==='accepted')return full&&(previous||t.owner==='用户')?'done':''
+  if(t.kind==='check'||t.kind==='')return ''
+  if(t.kind==='accept')return full&&t.status==='review'?'accept':''
+  if(t.kind==='decision'||(t.owner==='用户'&&(t.kind==='blocked'||t.kind==null))){
+   if(t.status==='review'&&!full)return ''
+   if(t.kind==null&&t.status==='review')return 'accept'
+   return t.status==='blocked'?'block':'ask'
+  }
+  return ''
+ }
+ let resumeFocus=null,expanded=false,selected='',lost=0,seen=new Map(),drafts=new Map(),current=null
+ const make=(root,tag,text,cls)=>{
+  const el=document.createElement(tag)
+  if(cls)el.className=cls
+  if(text)el.textContent=text
+  root.append(el)
+  return el
+ }
+ const tips={
+  ask:['先核对下一步是否符合目标。条件不清时请负责人补充方案。','暂不表态时，只有这项决定继续等待。',['倾向现有方案','请补充替代方案','稍后再看']],
+  block:['请负责人先排除可自行解决的障碍，再确认缺少的条件。','条件未满足前，这一步仍受阻，独立工作可继续。',['补充解除条件','请先尝试替代办法','稍后再看']],
+  accept:['先看原件和结果是否一致。摘要不足时请负责人补证。','答复不会更改验收记录，仍需负责人核对并回填。',['结果符合预期','请补充依据或修订','稍后再看']]
+ }
+ function stale(){
+  const {stamp,offline}=readHealth()
+  return offline||!Number.isSafeInteger(stamp)||stamp<=0||Date.now()-stamp>45000||stamp>Date.now()+5000
+ }
+ function sync(){
+  if(!current?.isConnected)return
+  const old=stale(),msg=current.querySelector('.diHealth')
+  const s=readHealth()
+  msg.textContent=[old?'已过期或离线 · 请刷新后再答复':s.partial?'数据不全 · 仅列可读事项':'',lost?'原事项有变化，旧草稿已过期。请按新记录复核。':''].filter(Boolean).join('　')
+  msg.hidden=!msg.textContent
+  current.dataset.expired=String(!!old)
+  current.querySelector('.diLead').textContent=old?'已过期 · 待刷新':lost?'草稿已过期':s.partial?'部分记录待核':'查看分组与答复'
+  for(const b of current.querySelectorAll('.diCopy'))b.disabled=old
+ }
+ function reset(){
+  selected='';lost=0;expanded=false;seen.clear();drafts.clear()
+  current?.remove();current=null
+ }
+ function remember(){
+  const el=document.activeElement
+  resumeFocus=el?.matches('.diText')&&current?.contains(el)?[selected,el.selectionStart,el.selectionEnd]:null
+ }
+ function mount(host,items){
+  const previous=current
+  if(previous)expanded=previous.open
+  const counts=new Map(),rows=[],now=new Map()
+  for(const t of items)counts.set(t.key,(counts.get(t.key)||0)+1)
+  for(const t of items){
+   const valid=!!t.key&&counts.get(t.key)===1
+   const group=classify(t,valid&&seen.has(t.key))
+   if(!group)continue
+   const signature=JSON.stringify([group,t.title,t.owner,t.status,t.kind,t.action,t.result,t.proof,t.version,t.contact])
+   if(valid)now.set(t.key,signature)
+   rows.push({...t,group,valid,signature})
+  }
+  for(const k of drafts.keys())if(now.get(k)!==seen.get(k)||!now.has(k)){drafts.delete(k);lost++}
+  seen=now
+  const active=rows.filter(t=>t.group!=='done')
+  const root=current=make(host,'details','','diBox')
+  root.id='decisionInbox';root.translate=false;root.open=expanded
+  const bar=make(root,'summary','','diBar')
+  make(bar,'strong','等我决定')
+  make(bar,'b',String(active.length),'diCount')
+  make(bar,'span',active.length?'查看选项并起草答复':'查看记录','diLead')
+  root.ontoggle=()=>{if(root.isConnected)expanded=root.open}
+  make(root,'p','','diHealth')
+  const area=make(root,'div','','diArea')
+  make(area,'p','草稿只留在本页。复制后请自行告知负责人，选择和复制均不发送、不授权、不改任务。','diHint')
+  if(!active.length)make(area,'p','当前可读记录中没有需要你决定的事项。','diEmpty')
+  for(const group of Object.keys(groups)){
+   const batch=rows.filter(t=>t.group===group)
+   if(!batch.length)continue
+   const wrap=make(area,group==='done'?'details':'section','','diGroup')
+   make(wrap,group==='done'?'summary':'h3',groups[group]+' · '+batch.length)
+   for(const t of batch){
+    const record=make(wrap,'details','','diItem')
+    const header=make(record,'summary')
+    if(t.context)make(header,'small',t.context)
+    make(header,'b',t.title||'任务摘要已隐藏')
+    const marker=make(header,'small','','diMarker')
+    const body=make(record,'div','','diBody')
+    function line(label,value){
+     if(!usable(value))return
+     const row=make(body,'p');make(row,'strong',label+'　');row.append(value)
+    }
+    line(group==='block'?'阻塞原因':'结果',t.result)
+    line('依据',t.proof)
+    if(group==='done'){marker.textContent='任务表已验收';continue}
+    const parts=String(t.action||'').split(/[；;。]/).map(x=>x.trim()).filter(Boolean)
+    const question=parts.filter(s=>!s.startsWith('建议：')&&!s.startsWith('影响：')).join('。')
+    line('需要确认',question||'请先向负责人核对具体问题。')
+    const [tip,effect,defaults]=tips[group]
+    const guidance=(name,base)=>{
+     const field=parts.find(x=>x.startsWith(name+'：'))
+     return field?.slice(name.length+1).trim()||base
+    }
+    const options=guidance('选项','').split('、')
+    const custom=group!=='accept'&&options.length===2&&options[0]!==options[1]&&options.every(x=>x&&x.length<=18&&!/[…。]/.test(x))
+    const choices=custom?['倾向第一项','倾向第二项','稍后再看']:defaults
+    line('建议',guidance('建议',tip));line('影响',guidance('影响',effect))
+    let contactReady=false
+    record.open=t.valid&&selected===t.key
+    function contact(){if(!contactReady&&t.link&&record.open){contactReady=true;t.link(body)}}
+    record.ontoggle=()=>{
+     if(!root.isConnected)return
+     if(record.open){
+      selected=t.valid?t.key:''
+      for(const other of area.querySelectorAll('.diItem[open]'))if(other!==record)other.open=false
+      contact()
+     }else if(selected===t.key)selected=''
+    }
+    if(!t.valid){make(body,'p','摘要隐藏、重名或缺少可靠标识。请回原任务核对，暂不生成草稿。','diHint');continue}
+    const choiceRow=make(body,'div','','diChoices')
+    const input=make(body,'textarea','','diText')
+    input.rows=3;input.placeholder='可选一项起草，也可直接写下意见';input.maxLength=500;input.autocomplete='off';input.spellcheck=false
+    input.setAttribute('aria-label','本页答复草稿')
+    const controls=make(body,'div','','diControls'),copy=make(controls,'button','复制答复','diCopy')
+    const clear=make(controls,'button','清空草稿','diClear')
+    const hint=make(body,'small','','diNotice');hint.setAttribute('role','status')
+    input.value=drafts.get(t.key)?.text||''
+    let option=drafts.get(t.key)?.option??-1
+    const update=()=>{
+     marker.textContent=input.value.trim()?(option===2?'稍后 · 仍待处理':'有草稿 · 未发送'):''
+     for(const [i,b] of [...choiceRow.children].entries())b.setAttribute('aria-pressed',String(option===i))
+     clear.disabled=!input.value
+    }
+    function save(){
+     if(root!==current||!root.isConnected)return
+     if(input.value.trim())drafts.set(t.key,{text:input.value,option})
+     else drafts.delete(t.key)
+     hint.textContent='';update()
+    }
+    for(const [i,label] of choices.entries()){
+     const b=make(choiceRow,'button',label)
+     b.onclick=()=>{
+      const draft=i===2?'我稍后再确认，请保持这一步待定。':label+'。'+(group==='block'&&!custom&&i===0?'请列出仍需我提供的具体条件。':'')
+      const next=draft+'仅供讨论，不新增授权，请勿据此自动执行。'
+      if(input.value.trim()&&option===-1){hint.textContent='已保留手写内容。清空后可重新选择。';return}
+      option=i;input.value=next;save()
+     }
+    }
+    input.oninput=()=>{option=-1;save()}
+    clear.onclick=()=>{option=-1;input.value='';save();input.focus()}
+    copy.onclick=async e=>{
+     if(!e.isTrusted||!root.isConnected||root!==current||seen.get(t.key)!==t.signature)return
+     if(stale()){sync();return}
+     const text=input.value.trim()
+     if(!text){hint.textContent='请先选择或填写意见。';return}
+     try{await navigator.clipboard.writeText(text);hint.textContent='已复制意见，请在对应任务中自行转告负责人。'}
+     catch{input.focus();input.select();hint.textContent='请手动复制选中文本，再转告负责人。'}
+    }
+    update();if(record.open){
+     queueMicrotask(contact)
+     if(resumeFocus?.[0]===t.key&&input.value)queueMicrotask(()=>{
+      if(input.isConnected&&root.open){input.focus({preventScroll:true});input.setSelectionRange(resumeFocus[1],resumeFocus[2])}
+     })
+    }
+   }
+  }
+  if(lost){
+   const ack=make(area,'button','知道了，已核对变化','diAck')
+   ack.onclick=()=>{lost=0;ack.remove();sync()}
+  }
+  sync()
+ }
+ setInterval(sync,5000)
+ return {mount,reset,sync,remember}
+}
+
+    const inbox=makeDecisionInbox(()=>({
+      offline:!!notice,stamp:data.board?.scanned,
+      partial:!data.board||data.board.partial||data.board.errors?.length||data.board.projects?.some(p=>p.issues?.length)
+    }))
+    function decisions(pane){
+      const rows=[]
+      for(const p of data.board?.projects||[])for(const t of p.tasks||[]){
+        const key=p.id&&t.title&&!t.title.endsWith('…')?JSON.stringify([p.id,t.milestone,t.title]):''
+        rows.push({key,owner:t.owner,kind:followKind(t),status:t.status,title:t.title,
+          context:[p.name,t.milestone].filter(Boolean).join(' · '),result:t.result,action:t.action,proof:t.evidence,
+          missing:t.followMissing,invalid:t.incomplete,version:t.changes?.at(-1),contact:t.followAlias,
+          link:t.followAlias&&typeof window.atlasFollow==='function'?parent=>{
+            const host=document.createElement('div')
+            host.className='followTarget';parent.append(host)
+            if(host.isConnected)window.atlasFollow(host,{alias:t.followAlias})
+          }:null})
+      }
+      const spot=document.createElement('div')
+      pane.before(spot)
+      inbox.mount(spot,rows)
+    }
+    labels['My decisions']='待确认'
+
+
+// A local view over the same task table. Never persist project or task labels.
+icons.ProjectMap='M3 3h7v6H3z M14 15h7v6h-7z M6 9v9h8 M14 3h7v6h-7z M10 6h4'
+Object.assign(labels,{
+ 'Project map':'项目地图','Browse milestones and open their tasks.':'按里程碑查看分支和任务。',
+ 'Arrange navigation':'调整导航','Move up':'上移','Move down':'下移','Restore defaults':'恢复默认',
+ 'Keep order':'保存顺序','Cancel changes':'取消修改','No task records':'没有任务记录',
+ 'Other tasks':'其他任务','Order for this page only':'顺序仅在本页有效','Show project':'查看项目'
+})
+const navLabel=k=>k==='ProjectMap'?'Project map':k
+const navKey='atlas-desktop-nav-v1'
+let navMemoryOnly=false
+function navigation(){
+ const defaults=['Overview','Board','Timeline','Sessions','Handoffs','Workload','Projects','Alerts']
+ if(live)defaults.splice(2,0,'ProjectMap')
+ if(team)defaults.push('Directory')
+ return defaults
+}
+function readOrder(){
+ const keys=navigation()
+ if(live)try{
+  const v=JSON.parse(localStorage.getItem(navKey))
+  if(Array.isArray(v)&&v.length===keys.length&&new Set(v).size===keys.length&&v.every(k=>keys.includes(k)))return v
+ }catch{navMemoryOnly=true}
+ return keys
+}
+function arrangeNav(){
+ const modal=document.createElement('dialog')
+ modal.className='navEditor'
+ modal.setAttribute('aria-label',localized('Arrange navigation'))
+ modal.translate=false
+ document.body.append(modal)
+ let draft=navOrder.slice()
+ function add(root,tag,text,action){
+  const el=document.createElement(tag)
+  if(text)el.textContent=text
+  if(action)el.onclick=action
+  root.append(el)
+  return el
+ }
+ add(modal,'h2',localized('Arrange navigation'))
+ const list=add(modal,'div')
+ function draw(){
+  list.replaceChildren()
+  draft.forEach((k,i)=>{
+   const row=add(list,'div')
+   const title=localized(navLabel(k))
+   add(row,'span',title)
+   for(const d of [-1,1]){
+    const j=i+d
+    const btn=add(row,'button',d<0?'↑':'↓',()=>{
+     draft.splice(j,0,...draft.splice(i,1))
+     draw()
+     const controls=list.children[j].querySelectorAll('button')
+     const next=controls[d<0?0:1]
+     ;(next.disabled?controls[d<0?1:0]:next).focus()
+    })
+    btn.disabled=j<0||j>=draft.length
+    btn.setAttribute('aria-label',localized(d<0?'Move up':'Move down')+' '+title)
+   }
+  })
+ }
+ draw()
+ const actions=add(modal,'footer')
+ add(actions,'button',localized('Restore defaults'),()=>{draft=navigation();draw()})
+ add(actions,'button',localized('Cancel changes'),()=>modal.close())
+ add(actions,'button',localized('Keep order'),()=>{
+  navOrder=draft
+  try{
+   if(draft.join()===navigation().join())localStorage.removeItem(navKey)
+   else localStorage.setItem(navKey,JSON.stringify(draft))
+   navMemoryOnly=false
+  }catch{navMemoryOnly=true}
+  modal.close()
+  sideRender()
+  translateView(side)
+ }).className='navSave'
+ modal.onclose=()=>modal.remove()
+ modal.showModal()
+}
+let mapProject=''
+function projectMap(){
+ const model=data.board
+ const list=model?.projects||[]
+ const notes=!model||model.partial||model.errors?.length?'<p class="notice">Some sources unavailable</p>':''
+ if(!list.length)return notes+empty('No task records')
+ const pi=Math.max(0,list.findIndex(p=>p.id===mapProject)),p=list[pi]
+ mapProject=p.id
+ const rail=list.map((item,i)=>'<button aria-pressed="'+(i===pi)+'" onclick="chooseBranch('+i+')"><span translate="no">'+esc(item.name)+'</span><b>'+item.tasks.length+'</b></button>').join('')
+ const groups=new Map()
+ p.tasks.forEach((t,i)=>{
+  const key=t.milestone||''
+  if(!groups.has(key))groups.set(key,[])
+  groups.get(key).push([t,i])
+ })
+ let body=p.issues?.length?'<p class="notice">Check STATE.md</p>':''
+ for(const [milestone,items] of groups){
+  body+='<section><h3>'+(milestone?'<span translate="no">'+esc(milestone)+'</span>':'Other tasks')+'</h3>'
+  for(const [t,i] of items){
+   body+='<button class="branchTask" onclick="taskInfo('+pi+','+i+')"><span class="boardDot '+esc(t.status)+'"></span><span><b translate="no">'+esc(t.title)+'</b><small translate="no">'+esc(t.action)+'</small></span><span class="branchState"><span>'+esc(boardStates[t.status])+'</span><small translate="no">'+esc(t.owner)+'</small></span></button>'
+  }
+  body+='</section>'
+ }
+ return notes+'<div class="branchMap"><div class="branchRail card">'+rail+'</div><div class="branchTree card"><h2 translate="no">'+esc(p.name)+'</h2>'+(body||empty('No task records'))+'</div></div>'
+}
+function chooseBranch(i){mapProject=data.board.projects[i].id;render()}

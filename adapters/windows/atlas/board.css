@@ -132,3 +132,59 @@
  .followCard{margin-inline:14px}
  .boardRow .followDestination{padding:0 22px 0 28px}
 }
+
+.diBox{background:#fff;border:1px solid #b3d8ce;border-radius:14px;overflow:hidden;margin:12px 0 16px;color:#163c3b;font-size:14px}
+.diBox summary{cursor:pointer;line-height:1.5;min-height:44px;overflow-wrap:anywhere}
+.diBox>.diBar{display:flex;align-items:center;gap:10px;padding:13px 17px;background:#124e46;color:#fff;list-style:none}
+.diBox>.diBar::-webkit-details-marker{display:none}
+.diBar strong{font-size:17px}
+.diCount{background:#d5f5e7;color:#0e5547;font-size:15px;min-width:26px;padding:2px 7px;text-align:center;border-radius:10px}
+.diBar .diLead{color:#d0eee5;margin-left:auto;font-size:12px}
+.diBar:after{content:'⌄';font-size:17px}
+.diBox[open]>.diBar:after{transform:rotate(180deg)}
+.diBox[data-expired=true] .diLead{color:#ffe395}
+.diArea{padding:0 16px 14px}
+.diBox .diHint,.diBox .diEmpty,.diBox .diHealth{margin:12px 0;font-size:13px;color:#52686d;line-height:1.6}
+.diBox .diHealth{color:#85490e;background:#fff2d9;padding:10px 16px;margin:0}
+.diBox .diBody{max-width:780px}
+.diGroup{margin:14px 0 0}
+.diGroup>h3,.diGroup>summary{font-size:14px;color:#106659;margin:0 0 6px;font-weight:650}
+.diItem{border-top:1px solid #e3ebe8}
+.diItem summary{padding:10px 0}
+.diItem summary b{font-size:15px;color:#163c3b}
+.diItem summary small{font-size:12px;color:#59716d;margin-right:9px}
+.diItem summary .diMarker{color:#865310;margin-left:8px}
+.diBody{padding:0 0 13px;overflow-wrap:anywhere;line-height:1.6}
+.diBody p{margin:6px 0;color:#374d51}
+.diBody p strong{font-size:13px;color:#37665d}
+.diChoices,.diControls{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:10px 0 6px}
+.diBox button{padding:7px 12px;color:#0b5e50;background:white;border:1px solid #b7d6cc;border-radius:9px;font-size:13px;min-height:36px;cursor:pointer}
+.diBox .diCopy,.diBox button[aria-pressed=true]{color:white;background:#136654;border-color:#136654}
+.diBox button:disabled{opacity:.5;cursor:default}
+.diText{display:block;width:100%;box-sizing:border-box;font:inherit;line-height:1.55;resize:vertical;padding:10px;border:1px solid #c4d6d2;color:#182e35;background:#fafcfc;border-radius:10px;margin:9px 0}
+.diBox .diNotice{color:#785116}
+.diBox :focus-visible{outline:2px solid #3bc0a1;outline-offset:-2px}
+.diBox .followTarget{margin-top:8px}
+@media (max-width:740px),(pointer:coarse){.diBox button{min-height:44px}.diText{font-size:16px}.diArea{padding-inline:12px}.diBox>.diBar{padding:11px 12px;gap:7px}.diBar strong{font-size:16px}.diBar .diLead{font-size:11px}.diChoices button{flex:1 1 auto}.diItem summary small{display:block}.diItem summary .diMarker{margin:0}}
+
+/* The editor contains only known route names. */
+dialog.navEditor{width:min(460px,94vw);max-height:90vh;padding:20px;border:1px solid var(--line);border-radius:18px;color:inherit;overflow:auto}
+.navEditor h2{margin:0 0 12px}
+.navEditor>div>div,.navEditor footer{display:flex;gap:6px;align-items:center;padding:4px 0}
+.navEditor span{flex:1;overflow-wrap:anywhere}
+.navEditor footer{border-top:1px solid var(--line);margin-top:12px;padding-top:14px;flex-wrap:wrap}
+.navEditor button{border:1px solid var(--line);background:#f6f9f8;border-radius:8px;min-width:40px;min-height:36px;padding:6px 10px}
+.navEditor button:disabled{opacity:.35;cursor:default}
+.navEditor .navSave{background:var(--green);color:white;margin-left:auto}
+.branchMap{display:grid;grid-template-columns:minmax(180px,28%) minmax(0,1fr);gap:16px;align-items:start;overflow-wrap:anywhere}
+.branchRail{padding:8px}
+.branchRail button,.branchTask{display:flex;text-align:left;gap:10px;align-items:center;padding:12px;width:100%;border-radius:10px}
+.branchRail span,.branchTask>span:nth-child(2){flex:1;min-width:0}
+.branchRail button[aria-pressed=true],.branchTask:hover,.branchRail button:hover{background:#e5f3eb;color:#105b48}
+.branchTree{padding:20px}
+.branchTree section{border-left:2px solid #b8d8cf;padding-left:14px;margin:20px 0 0 5px}
+.branchTree h3{font-size:14px;color:var(--green);padding-left:10px;margin:0 0 4px}
+.branchTask small{display:block;color:var(--mut);font-size:12px;margin-top:3px}
+.branchState{text-align:right;font-size:13px;max-width:35%}
+@media(max-width:760px){.branchMap{grid-template-columns:minmax(0,1fr)}.branchTree{padding:12px}.branchTree section{padding-left:4px}}
+@media print{.diBox,.navEditor{display:none!important}}
