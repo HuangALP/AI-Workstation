@@ -145,3 +145,5 @@
 !/adapters/windows/atlas/atlas_directory.py
 !/adapters/windows/atlas/directory.js
 !/adapters/windows/atlas/test_directory.py
+!/adapters/windows/atlas_receipt.py
+!/tests/test_atlas_receipt.py
