@@ -137,6 +137,8 @@
 !/examples/session-directory/sample.json
 !/examples/session-directory/template.html
 !/examples/session-directory/test.cjs
+!/examples/session-directory/verify.py
+!/tests/test_session_entry.py
 !/examples/session-directory/README.md
 !/adapters/windows/atlas/mobile/team.go
 !/adapters/windows/atlas/mobile/team_other.go
