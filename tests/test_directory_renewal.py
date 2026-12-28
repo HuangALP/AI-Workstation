@@ -118,6 +118,27 @@ class RenewalTest(unittest.TestCase):
         atlas.reader = atlas.Reader()
         self.assertEqual(atlas.response([])["actions"], {})
 
+    def test_elapsed_expiry_on_issue_and_use(self):
+        for lag in (1, 60):
+            atlas.reader = atlas.Reader()
+            with patch.object(time, "time", return_value=self.now) as wall, \
+                    patch.object(time, "monotonic_ns", return_value=0) as tick:
+                ticket = self.publish_fixture(self.preview())["actions"][0]
+                wall.return_value += atlas.MAX_AGE - lag
+                tick.return_value = atlas.MAX_AGE * 10**9 - 1
+                self.assertTrue(atlas.response([ticket]))
+                tick.return_value += 1
+                self.assertEqual(atlas.response([])["actions"], {})
+                self.assertEqual(atlas.response([ticket]), {})
+                wall.return_value = self.now
+                self.assertEqual(atlas.response([ticket]), {})
+                wall.return_value += atlas.MAX_AGE
+                self.source["observed"] = self.now = wall.return_value
+                for row in self.state["bindings"]:
+                    row["verified"] = self.state["checked"] = self.now
+                self.assertEqual(list(self.publish_fixture(self.preview())["actions"]), [0, 1])
+                self.assertEqual(atlas.response([ticket]), {})
+
     def test_repeat_and_concurrent_update(self):
         def commit(old, source, new):
             self.state = new

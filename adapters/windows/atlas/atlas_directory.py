@@ -59,6 +59,20 @@ class Reader:
     def __init__(self):
         self.lock = threading.Lock()
         self.last = None
+        self.anchor = None
+
+    def expiry_time(self, wall):
+        """The wall clock can shorten a live process's deadline, never extend it."""
+        with self.lock:
+            tick = time.monotonic_ns()
+            if self.anchor is not None:
+                start, base = self.anchor
+                require(tick >= start)
+                elapsed = tick - start
+                if (wall - base) * 1_000_000_000 <= elapsed:
+                    return base + elapsed // 1_000_000_000
+            self.anchor = tick, wall
+            return wall
 
     def get(self):
         with self.lock:
@@ -116,14 +130,16 @@ def eligible(view):
     try:
         now=int(time.time())
         require(LOCAL_DEVICE in ('工作端','个人端','家庭端') and LINKS and LINKS.is_absolute())
-        require(view['status']=='ok' and not view['stale'] and 0<=now-view['verified']<MAX_AGE
+        expiry = reader.expiry_time(now)
+        require(view['status']=='ok' and not view['stale'] and now>=view['verified']
+                and expiry-view['verified']<MAX_AGE
                 and view['checked']<=now)
         data=read_object(LINKS)
         require(isinstance(data,dict) and set(data)=={'schema','device','verified_at','status','rows'})
         require(type(data['schema']) is int and data['schema']==1 and data['device']==LOCAL_DEVICE)
         require(data['status']=='ok' and isinstance(data['verified_at'],str))
         verified=seconds(data['verified_at'])
-        require(0<=now-verified<MAX_AGE)
+        require(now>=verified and expiry-verified<MAX_AGE)
         records=data['rows']
         require(isinstance(records,list) and 0<len(records)<=300)
         aliases,ids=Counter(),Counter()
