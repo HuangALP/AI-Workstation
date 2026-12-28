@@ -46,7 +46,8 @@ def read(path,now):
     require(isinstance(rows,list) and 0<len(rows)<=300)
     for r in rows:
         require(isinstance(r,dict) and set(r)=={'device','project','title','alias','role','topics','offline'})
-        require(r['device'] in ('工作端','个人端') and type(r['offline']) is bool)
+        devices = ('家庭端',) if LOCAL_DEVICE == '家庭端' else ('工作端','个人端')
+        require(r['device'] in devices and type(r['offline']) is bool)
         require(isinstance(r['topics'],list) and len(r['topics'])<=40)
         for s in [r['project'],r['title'],r['alias'],r['role'],*r['topics']]:
             require(isinstance(s,str) and s.strip() and len(s)<=240 and not UNSAFE.search(s))
@@ -114,7 +115,7 @@ def eligible(view):
     """No stale link cache. Re-read on click, bind handles to this local view."""
     try:
         now=int(time.time())
-        require(LOCAL_DEVICE in ('工作端','个人端') and LINKS and LINKS.is_absolute())
+        require(LOCAL_DEVICE in ('工作端','个人端','家庭端') and LINKS and LINKS.is_absolute())
         require(view['status']=='ok' and not view['stale'] and 0<=now-view['verified']<MAX_AGE
                 and view['checked']<=now)
         data=read_object(LINKS)

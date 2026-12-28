@@ -138,6 +138,8 @@
 !/examples/session-directory/template.html
 !/examples/session-directory/test.cjs
 !/examples/session-directory/verify.py
+!/examples/session-directory/renew.py
+!/tests/test_directory_renewal.py
 !/tests/test_session_entry.py
 !/examples/session-directory/README.md
 !/adapters/windows/atlas/mobile/team.go

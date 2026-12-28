@@ -169,6 +169,12 @@ async function test(){
  await tab.waitForSelector('.dtOpen',{state:'detached'})
  assert.equal(await tab.evaluate(()=>window.recorded.length),1)
  assert.equal(await tab.locator('.dtCopy').count(),2)
+ rows.splice(0,rows.length,{...rows[0],device:'家庭端',project:'家庭端'})
+ await tab.reload()
+ await tab.waitForSelector('.dtOpen')
+ assert.match(await tab.locator('#dtSummary').innerText(),/家庭端/)
+ assert.doesNotMatch(await tab.locator('#dtSummary').innerText(),/个人端|工作端/)
+ assert.equal(await tab.locator('#dtDevice option').count(),2)
  await tab.close()
 
  // Use a mocked loopback origin so Web Crypto is available without an actual server.

@@ -26,7 +26,7 @@
   }
   const filters={dtDevice:'',dtProject:'',dtFind:'',dtRole:'',dtProposed:'',dtStatus:''}
   let snapshot, rows=[], inFlight=false, loaded=0, disconnected=false
-  const device=x=>x==='工作端'?tr('工作端','Work'):tr('个人端','Personal')
+  const device=x=>x==='家庭端'?tr('家庭端','Home'):x==='工作端'?tr('工作端','Work'):tr('个人端','Personal')
   const current=()=>page==='Directory'&&$('dtArea')
   const time=n=>n?fmt(n*1000,true):tr('暂无','Unknown')
   function summary(){
@@ -36,10 +36,12 @@
       v.stale&&v.checked?tr('补查已过期或时钟异常','Stale check or clock error'):'',
       ...new Set(pending.map(r=>device(r.device)+' '+tr('待核','pending')))].filter(Boolean)
     const count=k=>rows.filter(x=>x.device===k).length
+    const home=count('家庭端')>0
     $('dtSummary').innerHTML='<div class="card metrics">'+[
       metric(tr('全部条目','Entries'),rows.length,tr('仅本机可读','Local only'),'Directory'),
-      metric(device('工作端'),count('工作端'),tr('本机名册','Local records'),'Sessions'),
-      metric(device('个人端'),count('个人端'),tr('授权范围','Shared scope'),'Handoffs'),
+      ...home?[metric(device('家庭端'),count('家庭端'),tr('本机名册','Local records'),'Sessions')]:[
+        metric(device('工作端'),count('工作端'),tr('本机名册','Local records'),'Sessions'),
+        metric(device('个人端'),count('个人端'),tr('授权范围','Shared scope'),'Handoffs')],
       metric(tr('待复核','Pending'),pending.length,tr('含离线条目','Includes offline'),'Alerts')
     ].join('')+'</div><div class="row wrap mut dtTimes"><span>'+tr('最近成功核实','Last verified')+' '+time(v.verified)+'</span><span>'+
       tr('来源最近尝试','Last attempt')+' '+time(v.checked)+'</span></div>'+
